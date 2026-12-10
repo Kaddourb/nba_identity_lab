@@ -1,0 +1,44 @@
+[project]
+name = "nba-identity-lab"
+version = "0.1.0"
+description = "Turning NBA team statistics into explainable play-style identities."
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Kaddourb", email = "112485522+Kaddourb@users.noreply.github.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb>=2.0.1",
+    "nba-api>=1.12.0",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+nba-identity-lab = "nba_identity_lab.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: likely bugs, UP: modern syntax, N: naming
+select = ["E", "F", "I", "B", "UP", "N"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
