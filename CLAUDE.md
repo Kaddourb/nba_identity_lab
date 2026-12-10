@@ -54,7 +54,7 @@ uv run ruff check .      # lint
 uv run ruff format .     # format
 
 uv run nba-identity-lab ingest       # download missing/stale data (current season: once a day)
-uv run nba-identity-lab build        # rebuild data/warehouse.duckdb from data/raw
+uv run nba-identity-lab build        # rebuild data/warehouse.duckdb + team profiles (marts)
 uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 ```

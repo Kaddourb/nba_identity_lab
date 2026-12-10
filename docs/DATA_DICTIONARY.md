@@ -630,7 +630,7 @@ Roster structure per team and season, from per-team player stats (formulas in wa
 | `rotation_depth` | DOUBLE | 100% | 9.001 | 18.89 |
 | `bench_minutes_share` | DOUBLE | 100% | 0.3231 | 0.6296 |
 | `minutes_weighted_age` | DOUBLE | 100% | 22.67 | 31.02 |
-| `continuity` | DOUBLE | 100% | 0 | 0.9888 |
+| `continuity` | DOUBLE | 92% | 0.1418 | 0.9888 |
 
 ## tracking_catch_shoot
 

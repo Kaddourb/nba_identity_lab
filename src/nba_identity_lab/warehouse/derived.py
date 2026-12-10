@@ -110,7 +110,10 @@ SELECT
     -- Experience: average age weighted by minutes.
     sum(s.min_share * s.age) AS minutes_weighted_age,
     -- Continuity: share of minutes played by players who played for the team the season before.
-    coalesce(sum(s.min_share) FILTER (WHERE p.player_id IS NOT NULL), 0) AS continuity
+    -- Unknown (NULL) when the previous season was not ingested (the first season).
+    CASE WHEN CAST(substr(s.season, 1, 4) AS INTEGER) IN (SELECT next_start_year FROM previous)
+         THEN coalesce(sum(s.min_share) FILTER (WHERE p.player_id IS NOT NULL), 0)
+    END AS continuity
 FROM shares s
 LEFT JOIN previous p
   ON p.team_id = s.team_id AND p.player_id = s.player_id

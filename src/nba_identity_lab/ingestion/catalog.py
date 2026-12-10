@@ -51,6 +51,8 @@ class DatasetSpec:
     variants: tuple[Mapping[str, str], ...] = field(default=({},))
     # Request parameter whose value is the row's team (see player_team_base). None: use TEAM_ID.
     team_from_variant: str | None = None
+    # First season whose data is reliable; earlier seasons are stored but never scored.
+    first_reliable_season: str | None = None
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -184,6 +186,8 @@ CATALOG: tuple[DatasetSpec, ...] = (
         grain="team",
         endpoint=leaguehustlestatsteam.LeagueHustleStatsTeam,
         params={"per_mode_time": "Totals"},
+        # 2015-16 covers 15 teams with a few minutes each (phase 1 checks).
+        first_reliable_season="2016-17",
     ),
     # --- Players (for Team Structure: how production is shared) ---
     DatasetSpec(

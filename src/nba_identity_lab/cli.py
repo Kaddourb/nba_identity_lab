@@ -3,7 +3,8 @@
 Commands, usually run in this order:
 
 * ``ingest``: download missing or stale data from stats.nba.com into ``data/raw``.
-* ``build``: rebuild the DuckDB warehouse ``data/warehouse.duckdb`` from the raw snapshots.
+* ``build``: rebuild the DuckDB warehouse ``data/warehouse.duckdb`` from the raw snapshots, then
+  compute the team profiles (``marts`` schema) from ``config/methodology.yaml``.
 * ``check``: run the data-quality checks (exit code 1 if any check fails).
 * ``dictionary``: regenerate ``docs/DATA_DICTIONARY.md``.
 """
@@ -22,6 +23,7 @@ from nba_identity_lab.ingestion.catalog import CATALOG, CATALOG_BY_NAME
 from nba_identity_lab.ingestion.client import NbaStatsClient
 from nba_identity_lab.ingestion.raw_store import RawStore
 from nba_identity_lab.ingestion.runner import ingest
+from nba_identity_lab.methodology import load_methodology
 from nba_identity_lab.seasons import current_season, season_range
 from nba_identity_lab.settings import Paths, find_project_root, load_pipeline_config
 from nba_identity_lab.warehouse.build import build_warehouse
@@ -42,7 +44,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     p_ingest.add_argument("--refresh", action="store_true", help="re-download existing data")
 
-    sub.add_parser("build", help="rebuild the DuckDB warehouse")
+    sub.add_parser("build", help="rebuild the warehouse and compute the team profiles")
     sub.add_parser("check", help="run data-quality checks")
     sub.add_parser("dictionary", help="regenerate docs/DATA_DICTIONARY.md")
     return parser
@@ -86,9 +88,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if report.failed else 0
 
     if args.command == "build":
-        build = build_warehouse(store, paths.warehouse)
+        build = build_warehouse(store, paths.warehouse, load_methodology(paths.methodology))
         for table, rows in build.tables.items():
-            print(f"  staging.{table}: {rows} rows")
+            print(f"  {table if '.' in table else 'staging.' + table}: {rows} rows")
         if build.missing:
             print(f"No data yet for: {', '.join(build.missing)}")
         print(f"Warehouse written to {paths.warehouse}")

@@ -2,7 +2,8 @@
 
 > Turning NBA team statistics into explainable play-style identities.
 
-**Status:** 🚧 Phase 1 (data). The data pipeline is in place; no analysis yet.
+**Status:** 🚧 Phase 3 (engine). Data and methodology are done; the engine computes every team's
+scores. Archetypes, badges and confidence levels are next.
 
 ## What it is
 
@@ -44,9 +45,9 @@ so the project keeps two things apart:
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Foundations: project skeleton, tooling, CI, documentation | ✅ |
-| 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | 🚧 In progress |
-| 2 | Methodology: metric catalog, normalization, archetype rules | ⏳ |
-| 3 | Engine: scores, archetypes, badges, confidence | ⏳ |
+| 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | ✅ |
+| 2 | Methodology: metric catalog, normalization, the six dimensions ([METHODOLOGY.md](docs/METHODOLOGY.md)) | ✅ |
+| 3 | Engine: scores ✅, confidence, archetypes and badges | 🚧 In progress |
 | 4 | App: Streamlit MVP (Current Identity, 2025-26 & 2026-27) | ⏳ |
 | 5+ | Recent and Career modes, optional LLM narration | ⏳ |
 
@@ -62,7 +63,7 @@ uv run pytest         # run the tests
 uv run ruff check .   # lint
 
 uv run nba-identity-lab ingest       # download 2015-16 → current season (~40 min the first time)
-uv run nba-identity-lab build        # build the DuckDB warehouse
+uv run nba-identity-lab build        # build the warehouse and compute the team profiles
 uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 ```

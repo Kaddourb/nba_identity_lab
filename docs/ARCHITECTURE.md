@@ -23,7 +23,7 @@ makes every result traceable back to the raw data.
 | Ingestion | `src/nba_identity_lab/ingestion/` | ✅ Phase 1 | Call `nba_api` politely (rate limiting, retries), store raw dated snapshots under `data/raw/`. |
 | Warehouse | `src/nba_identity_lab/warehouse/` | ✅ Phase 1 | Rebuild DuckDB from snapshots (`raw → staging`), data-quality checks, data dictionary. |
 | Methodology | `config/` | Phase 2 | YAML catalog of metrics (dimension, style/performance tag, direction, weight) and archetype/badge rules. `config/pipeline.yaml` already holds the ingestion settings. |
-| Engine | `src/nba_identity_lab/engine/` | Phase 3 | Pure Python, deterministic: per-season normalization, composite scores, rule-based archetypes and badges, confidence levels, and the evidence behind each result. |
+| Engine | `src/nba_identity_lab/engine/` | 🚧 Phase 3 (scores ✅) | Pure Python, deterministic: per-season normalization, composite scores, rule-based archetypes and badges, confidence levels, and the evidence behind each result. |
 | App | `app/` | Phase 4 | Streamlit interface reading the engine's outputs. |
 
 Folders are created when their phase starts, not before.
@@ -53,6 +53,21 @@ nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
   game log adding up to season totals, `*_pct` columns within [0, 1], offensive play-type shares
   summing to ~100%. `fail` = do not use; `warn` = source limitation to review and document.
 - **Tests** run on small synthetic responses with the real structure: no network, no NBA data in Git.
+
+## Engine (phase 3)
+
+`nba-identity-lab build` ends by computing the team profiles from `config/methodology.yaml` into the
+`marts` schema of the warehouse:
+
+| Table | One row per | Content |
+|---|---|---|
+| `marts.metric_values` | team, season, metric | raw value, z-score within the season, percentile |
+| `marts.scores` | team, season, score | style, facet, performance and context scores, percentile, missing inputs |
+| `marts.score_components` | score, metric | normalized weight and sign of every scored metric, plus evidence metrics |
+
+Joining the three answers "why this score?": which metrics, with which weights, and the team's
+value on each. `extract.py` reads the metrics (per-100 normalization, filters, unreliable seasons),
+`scoring.py` computes z-scores, scores and percentiles, `marts.py` writes the tables.
 
 ## Exploring the data with Claude (MCP)
 
