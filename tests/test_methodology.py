@@ -1,0 +1,80 @@
+import copy
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from nba_identity_lab.methodology import Methodology, load_methodology
+
+CONFIG = Path(__file__).parents[1] / "config" / "methodology.yaml"
+
+
+@pytest.fixture
+def raw() -> dict:
+    return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+
+
+def test_project_methodology_is_valid() -> None:
+    methodology = load_methodology(CONFIG)
+    assert "pace_transition" in methodology.dimensions
+
+
+def invalid(raw: dict, change) -> None:
+    data = copy.deepcopy(raw)
+    change(data)
+    with pytest.raises(ValidationError):
+        Methodology.model_validate(data)
+
+
+def test_style_and_performance_never_mix(raw) -> None:
+    def put_performance_in_style(d):
+        d["dimensions"]["pace_transition"]["style"] = {"pace": 0.5, "transition_ppp": 0.5}
+
+    invalid(raw, put_performance_in_style)
+
+
+def test_weights_are_relative_and_positive(raw) -> None:
+    ball = load_methodology(CONFIG).dimensions["ball_movement"]
+    assert ball.normalized("style") == pytest.approx(
+        {"passes": 1 / 3, "potential_assists": 1 / 3, "seconds_per_touch": 1 / 3}
+    )
+    invalid(raw, lambda d: d["dimensions"]["pace_transition"]["style"].update(pace=0))
+
+
+def test_per_must_be_known(raw) -> None:
+    invalid(raw, lambda d: d["metrics"]["passes"]["source"].update(per="per_game"))
+
+
+def test_unknown_metric_or_table_is_rejected(raw) -> None:
+    invalid(raw, lambda d: d["dimensions"]["pace_transition"]["evidence"].append("nope"))
+    invalid(raw, lambda d: d["metrics"]["pace"]["source"].update(table="nope"))
+
+
+def test_a_metric_cannot_be_scored_and_evidence(raw) -> None:
+    invalid(raw, lambda d: d["dimensions"]["pace_transition"]["evidence"].append("pace"))
+
+
+def test_facets_are_scored_separately(raw) -> None:
+    offense = load_methodology(CONFIG).dimensions["offensive_identity"]
+    scores = offense.style_scores()
+    assert set(scores) == {"shot_profile", "shot_creation"}
+    assert scores["shot_creation"] == pytest.approx(
+        {"isolation_frequency": 0.5, "pull_up_share": 0.5}
+    )
+
+
+def test_style_and_facets_are_exclusive(raw) -> None:
+    invalid(raw, lambda d: d["dimensions"]["offensive_identity"].update(style={"drives": 1}))
+    invalid(raw, lambda d: d["dimensions"]["ball_movement"].pop("style"))
+
+
+def test_a_metric_is_scored_in_one_dimension_only(raw) -> None:
+    def score_pace_twice(d):
+        d["dimensions"]["ball_movement"]["style"]["pace"] = 1
+
+    invalid(raw, score_pace_twice)
+
+
+def test_typos_in_keys_are_rejected(raw) -> None:
+    invalid(raw, lambda d: d["metrics"]["pace"].update(wieght=1))

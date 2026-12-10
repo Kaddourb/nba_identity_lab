@@ -1,0 +1,147 @@
+# Methodology
+
+How NBA Identity Lab turns team statistics into identities, and why. The machine-readable version
+is [`config/methodology.yaml`](../config/methodology.yaml); validated decisions are logged in
+[DECISIONS.md](DECISIONS.md). Status: **phase 2, in progress**: dimensions are added one at a time.
+
+## Framework
+
+1. **Metrics.** Each metric is read from a staging table and tagged **style** (what a team does)
+   or **performance** (how well it does it). The two are never mixed (decision #2).
+2. **Season-relative scores.** Each metric becomes a z-score within its season:
+   `(team value - season mean) / season standard deviation`. A team is only ever compared with the
+   teams of the same season, because the league changes fast: the share of shots taken from three
+   went from 28.5% in 2015-16 to 43.0% in 2026-27 (decision #10).
+3. **Two scores per dimension.** A **style score** and a **performance score**, each a weighted mean
+   of z-scores, with weights written in the YAML (relative: `{a: 1, b: 1}` means equal weights).
+   A sign of -1 flips a metric whose high values mean "less of the trait".
+   Volume metrics are expressed **per 100 possessions**; for player-tracking tables, possessions are
+   prorated to the games the cameras actually covered (tracking misses 1-3 games for some teams).
+   **Facets.** When a dimension's traits point in different directions (a three-point offense is
+   not "more offensive" than a rim offense, it is different), its style is split into **facets**,
+   each scored separately and never merged (decision #16).
+4. **Display.** Scores are shown as percentiles within the season ("runs more than 85% of the league").
+5. **Evidence.** Metrics that would double count, or add little, are not scored but are shown next to
+   the result, so that every score can be justified with concrete numbers.
+
+Rules enforced when the YAML is loaded: weights are positive, every metric exists and
+reads a known table, a style score only uses style metrics (and the same for performance), a
+metric is never both scored and evidence, and **a metric is scored in one dimension only** (scoring
+it twice would make two dimensions correlate artificially).
+
+Metrics that combine several tables (ratios across tables, half-court efficiency) are computed once
+in SQL into `staging.team_derived` (`src/nba_identity_lab/warehouse/derived.py`), then referenced
+like any other column.
+
+## Dimensions
+
+### Pace & Transition
+
+*How fast does the team play, and how much does it run?*
+
+| Role | Metric | Weight | Why |
+|---|---|---|---|
+| Style | Pace | 50% | The tempo of the game |
+| Style | Transition frequency | 50% | Running after stops and turnovers: a different trait from tempo (r = 0.67) |
+| Performance | Transition efficiency (points per possession) | 100% | How well the team runs (r = 0.49 with net rating) |
+| Evidence | Fast-break points share | - | r = 0.77 with transition frequency: scoring both would count the same thing twice |
+| Evidence | Offensive speed (tracking) | - | Little new information; tracking misses a few games |
+
+Correlations: within-season z-scores, 2016-17 to 2025-26.
+
+What the data showed (2025-26):
+
+- **Style and performance diverge.** Oklahoma City runs the least (16.1% of possessions) but is the
+  most efficient when it does (1.21 points per possession) and has the best net rating (+11.1).
+  Chicago runs a lot (23.4%) and loses (-5.3).
+- **Tempo and transition are different traits.** Toronto plays at an average pace (99.2) but is
+  third in transition frequency (22.5%).
+- **Identities are current.** A team's pace correlates only about 0.5 with its pace the next season,
+  which supports profiles built on the current season only (decision #8).
+
+Defending the transition belongs to **Defensive Identity**.
+
+### Ball Movement
+
+*Does the ball move, or does it stick?*
+
+| Role | Metric | Weight | Why |
+|---|---|---|---|
+| Style | Passes per 100 possessions | 1/3 | The direct measure of circulation |
+| Style | Potential assists per 100 possessions | 1/3 | Passes leading to a shot, **made or missed** |
+| Style | Seconds per touch (inverted) | 1/3 | Does the ball stick in one player's hands? |
+| Performance | Turnover rate (inverted) | 1/2 | Moving the ball without losing it (r = -0.39 with net rating) |
+| Performance | Assists per pass | 1/2 | Passes that actually create baskets (r = 0.42 with net rating) |
+| Evidence | Assisted field goals share | - | The classic indicator, but **contaminated by shooting**: a team that passes well to poor shooters gets few assists. r = 0.82 with potential assists |
+| Evidence | Dribbles per touch | - | r = 0.89 with seconds per touch: same information |
+| Evidence | Isolation frequency | - | Scored in Offensive Identity only, so the two dimensions stay distinct |
+
+What the data showed (2025-26): Golden State makes the most passes (337 per 100 possessions) with
+a net rating of -0.5; Oklahoma City makes some of the fewest (261) and has the best net rating
+(+11.1). Ball movement is a style, not a quality.
+
+Passes, potential assists and seconds per touch come from player tracking: per-100 values use the
+possessions of the games the cameras covered.
+
+### Physicality & Rebounding
+
+*Does the team win the physical battle and the glass?*
+
+| Role | Metric | Weight | Why |
+|---|---|---|---|
+| Style | Offensive rebounding % | 1/3 | Crashing the glass is a **choice** (versus getting back on defense): r = 0.10 with net rating |
+| Style | Free-throw rate | 1/3 | Seeking contact. Scored here only, not in Offensive Identity |
+| Style | Screen assists per 100 possessions | 1/3 | Physical screening; stable year to year (r = 0.59) |
+| Performance | Defensive rebounding % | 1 | Every team tries to secure it: it is **execution** (r = 0.34 with net rating) |
+| Evidence | Offensive rebound chances | - | r = 0.87 with offensive rebounding % |
+| Evidence | Box-outs per 100 possessions | - | Unstable year to year (r = 0.28): hustle data is fragile |
+| Evidence | Loose balls recovered per 100 possessions | - | Hustle data, shown for context |
+
+**A heterogeneous dimension.** Its three style facets are almost independent of each other
+(|r| <= 0.17): two teams can get the same score for different reasons (one crashes the glass, the
+other draws fouls). The app will show each facet next to the score.
+
+What the data showed (2025-26): Houston grabs 38.8% of its offensive rebound chances, Oklahoma City
+(best net rating) only 26.4%.
+
+Hustle metrics (screen assists, box-outs, loose balls) exist from 2016-17 only. Paint scoring
+belongs to Offensive Identity (shot diet).
+
+### Offensive Identity
+
+*Where does the team shoot from, and how does it create its shots?*
+
+Shot shares compete for the same attempts: when one rises, the others fall. Adding them up would
+produce a number without meaning, so this dimension has **two style facets, never merged**.
+
+| Role | Metric | Weight | Why |
+|---|---|---|---|
+| Style, facet **Shot profile** | Three-point rate | 1/3 | Stable year to year (r = 0.73) |
+| Style, facet **Shot profile** | Rim rate | 1/3 | Attempts, not points: independent of shooting |
+| Style, facet **Shot profile** | Mid-range rate (inverted) | 1/3 | The most stable offensive trait (r = 0.79) |
+| Style, facet **Shot creation** | Isolation frequency | 1/2 | One-on-one creation (r = 0.71 year to year) |
+| Style, facet **Shot creation** | Pull-up share | 1/2 | Shots off the dribble; r = 0.44 with isolation |
+| Performance | Half-court efficiency | 1 | Points per 100 possessions outside transition: transition is already scored in Pace & Transition. r = 0.83 with net rating |
+| Evidence | Offensive rating | - | r = 0.97 with half-court efficiency; the number everyone knows |
+| Evidence | Effective field-goal % | - | r = 0.82 with offensive rating |
+| Evidence | Paint points share | - | Counts points, so depends on shooting; r = 0.65 with rim rate |
+| Evidence | Pick-and-roll frequency, drives | - | Weakly tied to either facet |
+
+High *Shot profile* = favours the efficient zones (three and rim) over mid-range. High
+*Shot creation* = creates in one-on-one; low = through the system.
+
+What the data showed (2025-26):
+
+- **Two facets, not one.** Golden State (49.7% of attempts from three) and Boston (46.7%) share a
+  shot profile but create in opposite ways: Golden State through the system (5.5% isolations, 20%
+  pull-ups), Boston one-on-one (9.6% isolations, 32% pull-ups).
+- **Shot profile is not quality.** Detroit shoots few threes (34.5%) but attacks the rim (34%) with
+  a +8.4 net rating; Sacramento takes the most mid-range shots (16%) with a -9.7 net rating.
+
+Half-court efficiency is an approximation: it subtracts Synergy's transition points and
+possessions from NBA.com's totals, and the two sources count possessions slightly differently.
+League-wide it stays close to the offensive rating (2025-26: 115.1 vs 114.8), and it is only used
+relative to the season, so the approximation does not bias comparisons between teams.
+
+Archetypes (phase 3) can combine the facets, e.g. "three-point, system-created" (Golden State)
+versus "three-point, one-on-one" (Boston).

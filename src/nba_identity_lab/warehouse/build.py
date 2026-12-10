@@ -22,6 +22,7 @@ import pandas as pd
 from nba_identity_lab.ingestion.catalog import CATALOG, DatasetSpec
 from nba_identity_lab.ingestion.parse import to_frame
 from nba_identity_lab.ingestion.raw_store import RawStore
+from nba_identity_lab.warehouse.derived import DERIVED_TABLE, build_derived
 
 META_COLUMNS = ("season", "season_type", "snapshot_date")
 
@@ -119,6 +120,10 @@ def build_warehouse(store: RawStore, db_path: Path) -> BuildReport:
             report.tables["dim_team"] = con.execute(
                 "SELECT count(*) FROM staging.dim_team"
             ).fetchone()[0]  # type: ignore[index]
+
+        derived_rows = build_derived(con, set(report.tables))
+        if derived_rows is not None:
+            report.tables[DERIVED_TABLE] = derived_rows
 
     _replace(tmp_path, db_path)  # the previous warehouse is only replaced once the build succeeded
     return report

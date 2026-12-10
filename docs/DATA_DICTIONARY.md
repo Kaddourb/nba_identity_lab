@@ -16,6 +16,7 @@ Every table also has `season`, `season_type` and `snapshot_date` (the day the da
 | [`team_advanced`](#team_advanced) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Advanced team ratings: offensive/defensive/net rating, pace, possessions, AST%, REB%. |
 | [`team_base`](#team_base) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Traditional box score totals per team. |
 | [`team_defense`](#team_defense) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Defensive summary: defensive rating, opponent points by type. |
+| [`team_derived`](#team_derived) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Team metrics computed from several tables (formulas in warehouse/derived.py). |
 | [`team_four_factors`](#team_four_factors) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Dean Oliver's four factors (eFG%, TOV%, OREB%, FT rate), own and opponent. |
 | [`team_game_log`](#team_game_log) | season, game_id, team_id | 2015-16 → 2026-27 (12) | 27102 | One row per team and game: box score of every regular-season game. |
 | [`team_hustle`](#team_hustle) | season, team_id | 2015-16 → 2026-27 (12) | 345 | Hustle stats: contested shots, deflections, screen assists, box-outs. |
@@ -280,6 +281,22 @@ Defensive summary: defensive rating, opponent points by type.
 | `opp_pts_2nd_chance` | DOUBLE | 100% | 229 | 1485 |
 | `opp_pts_fb` | DOUBLE | 100% | 242 | 1594 |
 | `opp_pts_paint` | DOUBLE | 100% | 852 | 4792 |
+
+## team_derived
+
+Team metrics computed from several tables (formulas in warehouse/derived.py).
+
+| Column | Type | Filled | Min | Max |
+|---|---|---|---|---|
+| `season` | VARCHAR | 100% |  |  |
+| `season_type` | VARCHAR | 100% |  |  |
+| `snapshot_date` | TIMESTAMP_S | 100% |  |  |
+| `team_id` | BIGINT | 100% | 1610612737 | 1610612766 |
+| `three_point_rate` | DOUBLE | 100% | 0.1895 | 0.5358 |
+| `rim_rate` | DOUBLE | 100% | 0.187 | 0.4012 |
+| `midrange_rate` | DOUBLE | 100% | 0.0449 | 0.3307 |
+| `pull_up_share` | DOUBLE | 100% | 0.134 | 0.3789 |
+| `halfcourt_efficiency` | DOUBLE | 100% | 97.02 | 123.1 |
 
 ## team_four_factors
 

@@ -1,0 +1,331 @@
+# NBA Identity Lab: methodology.
+#
+# The single source of truth for how team identities are computed. The engine (phase 3) reads this
+# file; it is validated on load (src/nba_identity_lab/methodology.py). Every choice here was
+# validated by the product owner: see docs/DECISIONS.md and the rationale in docs/METHODOLOGY.md.
+#
+# Vocabulary
+#   metric        one measurable quantity, read from a staging table of the warehouse.
+#   kind          style (what a team does) or performance (how well it does it). Never mixed.
+#   sign          +1 if a higher value means "more of this trait" (style) or "better" (performance),
+#                 -1 otherwise.
+#   facets        when a dimension's traits point in different directions, its style is split into
+#                 several facets, each scored separately and never merged (decision #16).
+#   dimension     a style score and a performance score, each a weighted mean of z-scores
+#                 computed within the season, displayed as percentiles. Weights are relative:
+#                 {a: 1, b: 1} means equal weights, {a: 2, b: 1} means a counts twice as much.
+#   evidence      metrics shown to justify a result, but not part of any score.
+#   per           value: the column as is (rates, shares, averages).
+#                 100_possessions: a season total divided by the team's possessions over the games
+#                 covered by that table (tracking misses a few games; hustle, which has no games
+#                 played, is prorated by minutes), times 100.
+
+version: 1
+
+normalization:
+  scope: season        # every team is compared with the teams of the same season (decision #10)
+  score: zscore        # computation: (value - season mean) / season standard deviation
+  display: percentile  # display: share of the league's teams below
+
+metrics:
+  pace:
+    label: Pace
+    description: Possessions per 48 minutes.
+    kind: style
+    sign: 1
+    source: {table: team_advanced, column: pace}
+
+  transition_frequency:
+    label: Transition frequency
+    description: Share of offensive possessions played in transition (Synergy).
+    kind: style
+    sign: 1
+    source:
+      table: play_types
+      column: poss_pct
+      where: {play_type: transition, type_grouping: offensive}
+
+  transition_ppp:
+    label: Transition efficiency
+    description: Points per possession on offensive transition plays (Synergy).
+    kind: performance
+    sign: 1
+    source:
+      table: play_types
+      column: ppp
+      where: {play_type: transition, type_grouping: offensive}
+
+  fast_break_points_share:
+    label: Fast-break points share
+    description: Share of the team's points scored on fast breaks.
+    kind: style
+    sign: 1
+    source: {table: team_scoring, column: pct_pts_fb}
+
+  offensive_speed:
+    label: Offensive speed
+    description: Average player speed on offense, in miles per hour (player tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_speed_distance, column: avg_speed_off}
+
+  passes:
+    label: Passes
+    description: Passes made per 100 possessions (player tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_passing, column: passes_made, per: 100_possessions}
+
+  potential_assists:
+    label: Potential assists
+    description: >-
+      Passes leading to a shot, made or missed, per 100 possessions (player tracking).
+      Unlike assisted field goals, it does not depend on shooting luck.
+    kind: style
+    sign: 1
+    source: {table: tracking_passing, column: potential_ast, per: 100_possessions}
+
+  seconds_per_touch:
+    label: Seconds per touch
+    description: Average time a player holds the ball per touch (player tracking).
+    kind: style
+    sign: -1  # less time per touch = more ball movement
+    source: {table: tracking_possessions, column: avg_sec_per_touch}
+
+  dribbles_per_touch:
+    label: Dribbles per touch
+    description: Average dribbles per touch (player tracking).
+    kind: style
+    sign: -1
+    source: {table: tracking_possessions, column: avg_drib_per_touch}
+
+  assisted_fg_share:
+    label: Assisted field goals
+    description: Share of made field goals that were assisted.
+    kind: style
+    sign: 1
+    source: {table: team_advanced, column: ast_pct}
+
+  isolation_frequency:
+    label: Isolation frequency
+    description: Share of offensive possessions ending in an isolation (Synergy).
+    kind: style
+    sign: 1
+    source:
+      table: play_types
+      column: poss_pct
+      where: {play_type: isolation, type_grouping: offensive}
+
+  turnover_rate:
+    label: Turnover rate
+    description: Turnovers per 100 plays.
+    kind: performance
+    sign: -1  # fewer turnovers is better
+    source: {table: team_advanced, column: tm_tov_pct}
+
+  assists_per_pass:
+    label: Assists per pass
+    description: Share of passes that become assists (player tracking).
+    kind: performance
+    sign: 1
+    source: {table: tracking_passing, column: ast_to_pass_pct}
+
+  offensive_rebound_rate:
+    label: Offensive rebounding
+    description: >-
+      Share of available offensive rebounds grabbed. A tactical choice (crashing the glass instead
+      of getting back): almost unrelated to winning (r = 0.10 with net rating).
+    kind: style
+    sign: 1
+    source: {table: team_advanced, column: oreb_pct}
+
+  free_throw_rate:
+    label: Free-throw rate
+    description: Free-throw attempts per field-goal attempt. How much the team seeks contact.
+    kind: style
+    sign: 1
+    source: {table: team_four_factors, column: fta_rate}
+
+  screen_assists:
+    label: Screen assists
+    description: Screens leading directly to a made basket, per 100 possessions (hustle, 2016-17+).
+    kind: style
+    sign: 1
+    source: {table: team_hustle, column: screen_assists, per: 100_possessions}
+
+  defensive_rebound_rate:
+    label: Defensive rebounding
+    description: >-
+      Share of available defensive rebounds secured. Every team tries: it is execution
+      (r = 0.34 with net rating).
+    kind: performance
+    sign: 1
+    source: {table: team_advanced, column: dreb_pct}
+
+  offensive_rebound_chances:
+    label: Offensive rebound chances
+    description: Offensive rebound opportunities per 100 possessions (player tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_rebounding, column: oreb_chances, per: 100_possessions}
+
+  box_outs:
+    label: Box-outs
+    description: Box-outs per 100 possessions (hustle, 2016-17+).
+    kind: style
+    sign: 1
+    source: {table: team_hustle, column: box_outs, per: 100_possessions}
+
+  loose_balls:
+    label: Loose balls recovered
+    description: Loose balls recovered per 100 possessions (hustle, 2016-17+).
+    kind: style
+    sign: 1
+    source: {table: team_hustle, column: loose_balls_recovered, per: 100_possessions}
+
+  three_point_rate:
+    label: Three-point rate
+    description: Share of field-goal attempts taken from three.
+    kind: style
+    sign: 1
+    source: {table: team_derived, column: three_point_rate}
+
+  rim_rate:
+    label: Rim rate
+    description: Share of field-goal attempts taken in the restricted area.
+    kind: style
+    sign: 1
+    source: {table: team_derived, column: rim_rate}
+
+  midrange_rate:
+    label: Mid-range rate
+    description: Share of field-goal attempts taken from mid-range.
+    kind: style
+    sign: -1  # the shot profile axis favours the efficient zones (three and rim)
+    source: {table: team_derived, column: midrange_rate}
+
+  pull_up_share:
+    label: Pull-up shots
+    description: Share of field-goal attempts taken off the dribble (player tracking).
+    kind: style
+    sign: 1
+    source: {table: team_derived, column: pull_up_share}
+
+  halfcourt_efficiency:
+    label: Half-court efficiency
+    description: >-
+      Points per 100 possessions outside transition. Transition is already measured by
+      Pace & Transition, so it is not counted again.
+    kind: performance
+    sign: 1
+    source: {table: team_derived, column: halfcourt_efficiency}
+
+  offensive_rating:
+    label: Offensive rating
+    description: Points scored per 100 possessions (all possessions).
+    kind: performance
+    sign: 1
+    source: {table: team_advanced, column: off_rating}
+
+  effective_fg_pct:
+    label: Effective field-goal %
+    description: Field-goal percentage counting a made three as 1.5 makes.
+    kind: performance
+    sign: 1
+    source: {table: team_advanced, column: efg_pct}
+
+  paint_points_share:
+    label: Paint points share
+    description: Share of points scored in the paint. Depends on made shots.
+    kind: style
+    sign: 1
+    source: {table: team_scoring, column: pct_pts_paint}
+
+  pick_and_roll_frequency:
+    label: Pick-and-roll frequency
+    description: Share of offensive possessions ending with the pick-and-roll ball handler (Synergy).
+    kind: style
+    sign: 1
+    source:
+      table: play_types
+      column: poss_pct
+      where: {play_type: prballhandler, type_grouping: offensive}
+
+  drives:
+    label: Drives
+    description: Drives to the basket per 100 possessions (player tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_drives, column: drives, per: 100_possessions}
+
+dimensions:
+  pace_transition:
+    label: Pace & Transition
+    question: How fast does the team play, and how much does it run?
+    style:
+      pace: 1
+      transition_frequency: 1
+    performance:
+      transition_ppp: 1
+    evidence:
+      - fast_break_points_share  # r = 0.77 with transition_frequency: shown, not scored
+      - offensive_speed          # tracking-based, little new information: shown, not scored
+
+  ball_movement:
+    label: Ball Movement
+    question: Does the ball move, or does it stick?
+    style:
+      passes: 1
+      potential_assists: 1
+      seconds_per_touch: 1
+    performance:
+      turnover_rate: 1
+      assists_per_pass: 1
+    evidence:
+      - assisted_fg_share    # r = 0.82 with potential assists, but depends on made shots
+      - dribbles_per_touch   # r = 0.89 with seconds per touch
+      - isolation_frequency  # scored in Offensive Identity (shot creation) only
+
+  physicality_rebounding:
+    label: Physicality & Rebounding
+    question: Does the team win the physical battle and the glass?
+    # The three style facets are almost independent (|r| <= 0.17): the app shows each facet
+    # next to the score, so that two equal scores with different causes stay readable.
+    style:
+      offensive_rebound_rate: 1
+      free_throw_rate: 1   # scored here only, not in Offensive Identity
+      screen_assists: 1
+    performance:
+      defensive_rebound_rate: 1
+    evidence:
+      - offensive_rebound_chances  # r = 0.87 with offensive rebounding
+      - box_outs                   # unstable year to year (r = 0.28)
+      - loose_balls
+
+  offensive_identity:
+    label: Offensive Identity
+    question: Where does the team shoot from, and how does it create its shots?
+    # Shot shares compete for the same attempts: a three-point team is not "more offensive" than a
+    # rim team, it is different. So the style has two facets, never merged (decision #16).
+    facets:
+      shot_profile:
+        label: Shot profile
+        description: High = favours the efficient zones (three and rim) over mid-range.
+        metrics:
+          three_point_rate: 1
+          rim_rate: 1
+          midrange_rate: 1
+      shot_creation:
+        label: Shot creation
+        description: High = creates in one-on-one (isolation, pull-ups); low = through the system.
+        metrics:
+          isolation_frequency: 1
+          pull_up_share: 1
+    performance:
+      halfcourt_efficiency: 1
+    evidence:
+      - offensive_rating         # r = 0.97 with half-court efficiency; the number everyone knows
+      - effective_fg_pct         # r = 0.82 with offensive rating
+      - paint_points_share       # counts points, so depends on shooting; r = 0.65 with rim rate
+      - pick_and_roll_frequency  # weakly tied to either facet
+      - drives                   # weakly tied to either facet
