@@ -5,6 +5,7 @@ import pytest
 
 from nba_identity_lab.warehouse.query import (
     WarehouseNotBuiltError,
+    connect,
     describe_table,
     list_tables,
     run_query,
@@ -59,6 +60,18 @@ def test_connection_is_released_after_each_query(db, tmp_path) -> None:
     replacement = tmp_path / "new.duckdb"
     duckdb.connect(str(replacement)).close()
     replacement.replace(db)
+
+
+def test_queries_work_while_another_connection_is_alive(db) -> None:
+    """Regression: DuckDB shares one instance per file in a process. A connection not yet
+    garbage-collected made every later query fail with "configuration has been locked"."""
+    lingering = connect(db)
+    try:
+        assert "| 300 |" in run_query(db, "SELECT count(*) FROM staging.team_base")
+        with pytest.raises(duckdb.Error):
+            run_query(db, "SELECT * FROM read_csv('pyproject.toml')")
+    finally:
+        lingering.close()
 
 
 def test_missing_warehouse_is_explained(tmp_path) -> None:
