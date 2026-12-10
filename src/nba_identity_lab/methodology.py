@@ -160,11 +160,100 @@ class Normalization(_Strict):
     display: Literal["percentile"]
 
 
+class Condition(_Strict):
+    """A bound on a percentile (0-100): ``score`` is ``<dimension>.<score>`` (e.g.
+    ``ball_movement.style``, ``offensive_identity.shot_creation``); ``metric`` a metric name."""
+
+    score: str | None = None
+    metric: str | None = None
+    min: float | None = Field(default=None, ge=0, le=100)
+    max: float | None = Field(default=None, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def _shape(self) -> Condition:
+        if (self.score is None) == (self.metric is None):
+            raise ValueError("a condition reads either a `score` or a `metric`")
+        if self.min is None and self.max is None:
+            raise ValueError("a condition needs `min` and/or `max`")
+        return self
+
+    @property
+    def target(self) -> str:
+        return self.score or self.metric or ""
+
+
+class ArchetypeRule(_Strict):
+    name: str
+    description: str
+    all: list[Condition]
+
+
+class ArchetypeFamily(_Strict):
+    """Rules applied in order: the first rule whose conditions all hold gives the archetype."""
+
+    label: str
+    fallback: str
+    rules: list[ArchetypeRule]
+
+
+class BadgeItem(_Strict):
+    score: str
+    high: str
+    low: str
+
+
+class BadgeFamily(_Strict):
+    """A badge when a score's percentile is >= ``high_threshold`` or <= ``low_threshold``."""
+
+    label: str
+    kind: Kind
+    high_threshold: float = Field(ge=50, le=100)
+    low_threshold: float = Field(ge=0, le=50)
+    items: list[BadgeItem]
+
+
+class Confidence(_Strict):
+    """Confidence levels from the reliability curves (decision #25).
+
+    ``r`` is the correlation, over past seasons, between a score after N games and at season
+    end: >= ``high`` is high, >= ``medium`` is medium, below is low. Labels resting on a
+    low-confidence score are marked provisional.
+    """
+
+    high: float = Field(gt=0, le=1)
+    medium: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Confidence:
+        if self.medium >= self.high:
+            raise ValueError("confidence: `medium` must be below `high`")
+        return self
+
+    def level(self, r: float) -> str:
+        if r >= self.high:
+            return "high"
+        return "medium" if r >= self.medium else "low"
+
+
 class Methodology(_Strict):
     version: int
     normalization: Normalization
     metrics: dict[str, Metric]
     dimensions: dict[str, Dimension]
+    archetypes: dict[str, ArchetypeFamily] = Field(default_factory=dict)
+    badges: dict[str, BadgeFamily] = Field(default_factory=dict)
+    confidence: Confidence | None = None
+
+    def score_kinds(self) -> dict[str, Kind]:
+        """Every score id ``<dimension>.<score>`` with its kind."""
+        kinds: dict[str, Kind] = {}
+        for name, dim in self.dimensions.items():
+            if dim.is_context:
+                kinds.update({f"{name}.{m}": "context" for m in dim.indicators or []})
+            else:
+                kinds.update({f"{name}.{s}": "style" for s in dim.style_scores()})
+                kinds[f"{name}.performance"] = "performance"
+        return kinds
 
     @model_validator(mode="after")
     def _consistent(self) -> Methodology:
@@ -190,7 +279,36 @@ class Methodology(_Strict):
                     raise ValueError(f"{name}: unknown evidence metric {metric!r}")
                 if metric in dim.scored_metrics():
                     raise ValueError(f"{name}: {metric!r} is both scored and evidence")
+        self._check_labels()
         return self
+
+    def _check_labels(self) -> None:
+        kinds = self.score_kinds()
+        for family_name, family in self.archetypes.items():
+            for rule in family.rules:
+                for cond in rule.all:
+                    kind = kinds.get(cond.score or "") if cond.score else None
+                    if cond.metric is not None:
+                        if cond.metric not in self.metrics:
+                            raise ValueError(f"{rule.name}: unknown metric {cond.metric!r}")
+                        kind = self.metrics[cond.metric].kind
+                    if kind is None:
+                        raise ValueError(f"{rule.name}: unknown score {cond.score!r}")
+                    if kind != "style":
+                        # Archetypes describe how a team plays, never how well (CLAUDE.md).
+                        raise ValueError(
+                            f"{family_name} / {rule.name}: archetypes use style only, "
+                            f"{cond.target!r} is {kind}"
+                        )
+        for family_name, badges in self.badges.items():
+            for item in badges.items:
+                if item.score not in kinds:
+                    raise ValueError(f"{family_name}: unknown score {item.score!r}")
+                if kinds[item.score] != badges.kind:
+                    raise ValueError(
+                        f"{family_name}: {item.score!r} is {kinds[item.score]}, "
+                        f"the family is {badges.kind}"
+                    )
 
 
 def load_methodology(path: Path) -> Methodology:

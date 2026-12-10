@@ -20,7 +20,6 @@ REQUIRED_TABLES = frozenset(
         "team_base",
         "team_shot_zones",
         "tracking_pull_up",
-        "play_types",
         "team_opponent",
         "team_shot_zones_opponent",
     }
@@ -41,27 +40,49 @@ SELECT
     1.0 * pu.pull_up_fga / (b.fga * pu.gp / b.gp) AS pull_up_share,
     -- Half-court efficiency: points per 100 possessions outside transition (Synergy), so that
     -- transition is not counted again after Pace & Transition.
-    100.0 * (b.pts - tr.pts) / (a.poss - tr.poss) AS halfcourt_efficiency,
+    {halfcourt_efficiency} AS halfcourt_efficiency,
     -- Shot profile allowed: share of opponents' field-goal attempts by zone.
     1.0 * o.opp_fg3a / o.opp_fga AS opp_three_point_rate,
     1.0 * oz.restricted_area_opp_fga / o.opp_fga AS opp_rim_rate,
     1.0 * oz.mid_range_opp_fga / o.opp_fga AS opp_midrange_rate,
     -- Half-court defense: points allowed per 100 possessions outside opponents' transition.
-    100.0 * (o.opp_pts - td.pts) / (a.poss - td.poss) AS halfcourt_defensive_rating
+    {halfcourt_defensive_rating} AS halfcourt_defensive_rating
 FROM staging.team_advanced a
 JOIN staging.team_base b USING (season, team_id)
 JOIN staging.team_shot_zones z USING (season, team_id)
 JOIN staging.tracking_pull_up pu USING (season, team_id)
 JOIN staging.team_opponent o USING (season, team_id)
 JOIN staging.team_shot_zones_opponent oz USING (season, team_id)
+{transition_joins}
+ORDER BY a.season, a.team_id
+"""
+
+# Half-court metrics subtract Synergy transition. Without play types (historical "as of N games"
+# snapshots: Synergy has no date filter), they are left empty.
+TRANSITION_JOINS = """
 JOIN staging.play_types tr
   ON tr.season = a.season AND tr.team_id = a.team_id
  AND tr.play_type = 'transition' AND tr.type_grouping = 'offensive'
 JOIN staging.play_types td
   ON td.season = a.season AND td.team_id = a.team_id
  AND td.play_type = 'transition' AND td.type_grouping = 'defensive'
-ORDER BY a.season, a.team_id
 """
+HALFCOURT_EFFICIENCY = "100.0 * (b.pts - tr.pts) / (a.poss - tr.poss)"
+HALFCOURT_DEFENSIVE_RATING = "100.0 * (o.opp_pts - td.pts) / (a.poss - td.poss)"
+
+
+def derived_sql(with_play_types: bool) -> str:
+    if with_play_types:
+        return DERIVED_SQL.format(
+            halfcourt_efficiency=HALFCOURT_EFFICIENCY,
+            halfcourt_defensive_rating=HALFCOURT_DEFENSIVE_RATING,
+            transition_joins=TRANSITION_JOINS,
+        )
+    return DERIVED_SQL.format(
+        halfcourt_efficiency="CAST(NULL AS DOUBLE)",
+        halfcourt_defensive_rating="CAST(NULL AS DOUBLE)",
+        transition_joins="",
+    )
 
 
 STRUCTURE_TABLE = "team_structure"
@@ -134,7 +155,8 @@ def build_derived(con: duckdb.DuckDBPyConnection, available: set[str]) -> int | 
     """Create ``staging.team_derived``; return its row count, or None if inputs are missing."""
     if not REQUIRED_TABLES <= available:
         return None
-    return _create(con, DERIVED_SQL, DERIVED_TABLE, DERIVED_DESCRIPTION)
+    sql = derived_sql(with_play_types="play_types" in available)
+    return _create(con, sql, DERIVED_TABLE, DERIVED_DESCRIPTION)
 
 
 def build_structure(con: duckdb.DuckDBPyConnection, available: set[str]) -> int | None:

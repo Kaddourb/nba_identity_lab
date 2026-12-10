@@ -41,7 +41,7 @@ def con() -> duckdb.DuckDBPyConnection:
 
 
 def test_derived_formulas(con) -> None:
-    assert build_derived(con, set(REQUIRED_TABLES)) == 1
+    assert build_derived(con, set(REQUIRED_TABLES) | {"play_types"}) == 1
     row = con.execute(
         "SELECT three_point_rate, rim_rate, midrange_rate, pull_up_share, halfcourt_efficiency, "
         "opp_three_point_rate, opp_rim_rate, opp_midrange_rate, halfcourt_defensive_rating "
@@ -64,3 +64,14 @@ def test_derived_formulas(con) -> None:
 
 def test_skipped_when_inputs_are_missing(con) -> None:
     assert build_derived(con, {"team_base"}) is None
+
+
+def test_without_play_types_halfcourt_metrics_are_empty(con) -> None:
+    """Historical "as of N games" snapshots have no Synergy data."""
+    assert build_derived(con, set(REQUIRED_TABLES)) == 1
+    row = con.execute(
+        "SELECT three_point_rate, halfcourt_efficiency, halfcourt_defensive_rating "
+        "FROM staging.team_derived"
+    ).fetchone()
+    assert row[0] == pytest.approx(0.40)
+    assert row[1:] == (None, None)

@@ -125,23 +125,29 @@ belongs to Offensive Identity (shot diet).
 *Where does the team shoot from, and how does it create its shots?*
 
 Shot shares compete for the same attempts: when one rises, the others fall. Adding them up would
-produce a number without meaning, so this dimension has **two style facets, never merged**.
+produce a number without meaning, so this dimension has **several style facets, never merged**.
 
 | Role | Metric | Weight | Why |
 |---|---|---|---|
-| Style, facet **Shot profile** | Three-point rate | 1/3 | Stable year to year (r = 0.73) |
-| Style, facet **Shot profile** | Rim rate | 1/3 | Attempts, not points: independent of shooting |
-| Style, facet **Shot profile** | Mid-range rate (inverted) | 1/3 | The most stable offensive trait (r = 0.79) |
+| Style, facet **Three-point volume** | Three-point rate | 1 | Stable year to year (r = 0.73) |
+| Style, facet **Rim pressure** | Rim rate | 1 | Attempts, not points: independent of shooting. Unrelated to three-point rate (r = -0.18) |
 | Style, facet **Shot creation** | Isolation frequency | 1/2 | One-on-one creation (r = 0.71 year to year) |
 | Style, facet **Shot creation** | Pull-up share | 1/2 | Shots off the dribble; r = 0.44 with isolation |
 | Performance | Half-court efficiency | 1 | Points per 100 possessions outside transition: transition is already scored in Pace & Transition. r = 0.83 with net rating |
+| Evidence | Mid-range rate | - | The complement of the two shot facets; the most stable offensive trait (r = 0.79) |
 | Evidence | Offensive rating | - | r = 0.97 with half-court efficiency; the number everyone knows |
 | Evidence | Effective field-goal % | - | r = 0.82 with offensive rating |
 | Evidence | Paint points share | - | Counts points, so depends on shooting; r = 0.65 with rim rate |
 | Evidence | Pick-and-roll frequency, drives | - | Weakly tied to either facet |
 
-High *Shot profile* = favours the efficient zones (three and rim) over mid-range. High
-*Shot creation* = creates in one-on-one; low = through the system.
+High *Three-point volume* / *Rim pressure* = takes a large share of its shots from three / at the
+rim. High *Shot creation* = creates in one-on-one; low = through the system.
+
+**Why two shot facets, not one (decision #22).** The first version had a single *Shot profile*
+facet (three + rim - mid-range). Computed on real teams, it gave Boston 2025-26 the 10th percentile
+although Boston takes 46.7% of its shots from three: Boston rarely attacks the rim (21%). Shooting
+from three and attacking the rim are two different strategies, almost unrelated (r = -0.18), so
+averaging them produced misleading scores.
 
 What the data showed (2025-26):
 
@@ -229,3 +235,100 @@ equivalent of 16 to 19 players, with an average age of 24-25 and net ratings fro
 Houston and Boston gave 34-36% of their shots to their top two shooters, used the equivalent of
 10-11 players, and had net ratings of +5.4 and +8.3. Golden State shows that context is not destiny:
 a veteran, stable roster (29.2 years, 81% continuity) that still shares the ball widely.
+
+## Archetypes and badges
+
+Labels come from **explicit rules** in `config/methodology.yaml`, applied to percentiles within the
+season (decisions #5, #23, #24). Exploratory clustering showed four natural families on offense and
+four on defense; it only inspired the rules, it never assigns a label. Archetypes read **style
+only**: the YAML refuses a rule on a performance or context score.
+
+### Archetypes
+
+Each team gets an **offensive** and a **defensive** archetype. Rules are applied in order; the first
+whose conditions all hold wins, else **Balanced**. Shares are over 2016-17 to 2025-26.
+
+| Offensive archetype | Rule (percentiles) | Share |
+|---|---|---|
+| Heliocentric | Shot creation >= 65 and Ball movement <= 40 | 25% |
+| Motion Offense | Ball movement >= 65 and Shot creation <= 40 | 25% |
+| Pace & Space | Pace & Transition >= 65 and Three-point volume >= 65 | 5% |
+| Three-Point Barrage | Three-point volume >= 80 | 6% |
+| Rim Attackers | Rim pressure >= 75 | 10% |
+| Mid-Range Maestros | Mid-range rate >= 80 | 10% |
+| Balanced | none of the above | 19% |
+
+How a team creates comes first: it is the most structuring trait of an offense (ball movement and
+one-on-one creation are opposed, r = -0.63).
+
+| Defensive archetype | Rule (percentiles) | Share |
+|---|---|---|
+| Swarming Paint | Shot profile allowed >= 60 and Pressure >= 60 | 17% |
+| Drop & Contain | Shot profile allowed >= 60 and Pressure <= 40 | 16% |
+| Perimeter Havoc | Shot profile allowed <= 40 and Pressure >= 60 | 16% |
+| Stay-Home Perimeter | Shot profile allowed <= 40 and Pressure <= 40 | 15% |
+| Balanced | in between | 36% |
+
+### Badges
+
+| Family | Trigger | Badges (high / low) |
+|---|---|---|
+| **Style** (neutral) | style score >= 85th or <= 15th percentile | Track Meet / Half-Court Grinders; Pass-Happy / Ball-Dominant; Bruisers / Finesse; Arc Addicts / Arc-Averse; Rim Hunters / Perimeter-Oriented; Iso-Heavy / System-Built; Paint Protectors / Perimeter Chasers; Havoc / Disciplined |
+| **Strengths and weaknesses** | performance score >= 80th or <= 20th percentile | Elite / Struggling: Transition Offense, Passing Efficiency, Defensive Rebounding, Half-Court Offense, Defense |
+| **Roster context** | context indicator >= 85th or <= 15th percentile | Star-Driven / Egalitarian; Veteran Core / Young Roster; Stable Core / Reshuffled |
+
+Every archetype and badge is stored with the percentiles and thresholds that triggered it
+(`marts.archetypes.evidence`, `marts.badges`), e.g. *Heliocentric: shot creation = 79 (>= 65);
+ball movement = 14 (<= 40)*.
+
+## Confidence
+
+How much can a profile after ~20 games be trusted? Measured, not assumed (decisions #25, #26).
+
+**Reliability curves.** For every completed season since 2016-17, the stats were downloaded as they
+stood when the median team had played 10, 20, 30 and 41 games. The reliability of a score after N
+games is the correlation, over all team-seasons, between its value after N games and at the end of
+the season (within-season z-scores, so seasons are comparable).
+
+Synergy play types have no date filter: their values after N games are **simulated** (end-of-season
+value plus the sampling noise of fewer possessions). Checked on the three-point rate, where both are
+possible, sampling noise alone was too optimistic (0.97 predicted vs 0.89 observed at 20 games):
+teams really change during a season (trades, injuries, adjustments). The noise is therefore inflated
+by the factor that makes the model match reality (x3.2 at 10 games to x5.9 at 41), stored in
+`marts.noise_model_check`. Half-court metrics use the offensive / defensive rating as proxy (r = 0.97).
+
+| Score | 10 games | 20 games | 30 games | 41 games |
+|---|---|---|---|---|
+| Style: shot creation | 0.86 | 0.92 | 0.95 | 0.96 |
+| Style: pace & transition | 0.82 | 0.89 | 0.93 | 0.95 |
+| Style: three-point volume | 0.83 | 0.89 | 0.92 | 0.95 |
+| Style: ball movement | 0.80 | 0.88 | 0.92 | 0.95 |
+| Style: rim pressure | 0.74 | 0.83 | 0.90 | 0.94 |
+| Style: defensive pressure | 0.65 | 0.80 | 0.87 | 0.92 |
+| Style: physicality | 0.68 | 0.78 | 0.86 | 0.89 |
+| Style: shot profile allowed | 0.63 | 0.77 | 0.86 | 0.91 |
+| Performance: ball movement | 0.68 | 0.80 | 0.89 | 0.92 |
+| Performance: offense | 0.62 | 0.76 | 0.83 | 0.88 |
+| Performance: defense | 0.58 | 0.73 | 0.81 | 0.86 |
+| Performance: defensive rebounding | 0.55 | 0.70 | 0.77 | 0.85 |
+| Performance: transition efficiency | 0.32 | 0.40 | 0.48 | 0.56 |
+| Context: experience | 0.94 | 0.96 | 0.97 | 0.98 |
+| Context: continuity | 0.76 | 0.79 | 0.81 | 0.83 |
+| Context: usage concentration | 0.52 | 0.63 | 0.72 | 0.79 |
+
+**The main finding: identity is readable early, quality much later.** After 20 games, style scores
+are already reliable (0.77-0.92); performance scores much less (0.70-0.80); transition efficiency is
+mostly noise even at mid-season (0.56).
+
+**Levels.** The reliability of a score for a team of the current season is read on its curve at the
+team's games played (linear interpolation; 1 at the end of the season): **high** >= 0.85,
+**medium** 0.70-0.85, **low** < 0.70 (`marts.confidence`). Completed seasons are final.
+
+**No shrinkage.** Pulling early scores toward the league mean (r x z) was considered and rejected:
+every team has played about as many games, so all scores of a season would shrink in the same
+proportion and **no percentile, archetype or badge would change**. Confidence is displayed instead.
+
+**Provisional labels.** An archetype or badge resting on a low-confidence score is marked
+*provisional* (`provisional` column of `marts.archetypes` and `marts.badges`), e.g. "Elite Transition
+Offense (provisional)". Transition efficiency stays the performance of Pace & Transition: it is
+honest that it is usually shown with low or medium confidence.

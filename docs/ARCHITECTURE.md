@@ -64,6 +64,11 @@ nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
 | `marts.metric_values` | team, season, metric | raw value, z-score within the season, percentile |
 | `marts.scores` | team, season, score | style, facet, performance and context scores, percentile, missing inputs |
 | `marts.score_components` | score, metric | normalized weight and sign of every scored metric, plus evidence metrics |
+| `marts.archetypes` | team, season, family | offensive / defensive archetype, rule applied, evidence (percentiles vs thresholds) |
+| `marts.badges` | badge earned | family, badge, score, percentile, side, threshold |
+| `marts.reliability` | metric or score, cutoff | correlation between the value after N games and at season end (when cutoff data exists) |
+| `marts.noise_model_check` | cutoff | three-point rate reliability observed vs noise model, and the resulting noise inflation |
+| `marts.confidence` | team, current season, score | games played, interpolated reliability, level (high / medium / low) |
 
 Joining the three answers "why this score?": which metrics, with which weights, and the team's
 value on each. `extract.py` reads the metrics (per-100 normalization, filters, unreliable seasons),
