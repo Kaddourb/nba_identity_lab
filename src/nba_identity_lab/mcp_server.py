@@ -7,9 +7,13 @@ All the safety rules live in :mod:`nba_identity_lab.warehouse.query`.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
 
+import duckdb
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from nba_identity_lab import __version__
@@ -32,19 +36,39 @@ server = MCPServer(
 )
 
 
+def readable_errors(tool: Callable[..., str]) -> Callable[..., str]:
+    """Report expected failures (bad SQL, unknown table, missing warehouse) with their message.
+
+    Without this, the MCP SDK treats any exception as a crash and Claude only sees
+    "Error executing tool", with no way to fix its query.
+    """
+
+    @wraps(tool)
+    def wrapper(*args: object, **kwargs: object) -> str:
+        try:
+            return tool(*args, **kwargs)
+        except (duckdb.Error, ValueError, query.WarehouseNotBuiltError) as error:
+            raise ToolError(f"{type(error).__name__}: {error}") from error
+
+    return wrapper
+
+
 @server.tool(annotations=READ_ONLY)
+@readable_errors
 def list_tables() -> str:
     """List every table of the warehouse with its row count and description."""
     return query.list_tables(DB_PATH)
 
 
 @server.tool(annotations=READ_ONLY)
+@readable_errors
 def describe_table(table: str, schema: str = "staging") -> str:
     """List the columns and types of one table (default schema: staging)."""
     return query.describe_table(DB_PATH, table, schema)
 
 
 @server.tool(annotations=READ_ONLY)
+@readable_errors
 def run_query(sql: str) -> str:
     """Run one read-only DuckDB SQL query and return up to 200 rows as a Markdown table.
 

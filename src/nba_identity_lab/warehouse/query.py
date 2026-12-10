@@ -21,13 +21,17 @@ class WarehouseNotBuiltError(FileNotFoundError):
     """The DuckDB file does not exist yet: run ``nba-identity-lab build``."""
 
 
+# Applied when the database is opened. DuckDB shares one database instance per file within a
+# process: settings changed after opening would hit the lock set by an earlier connection still
+# alive (e.g. one not yet garbage-collected in the MCP server's worker threads). Passing the same
+# config at every open is accepted, and the lock stops queries from re-enabling file access.
+SAFE_CONFIG = {"enable_external_access": False, "lock_configuration": True}
+
+
 def connect(db_path: Path) -> duckdb.DuckDBPyConnection:
     if not db_path.is_file():
         raise WarehouseNotBuiltError(f"{db_path} not found: run `nba-identity-lab build` first")
-    con = duckdb.connect(str(db_path), read_only=True)
-    con.execute("SET enable_external_access = false")
-    con.execute("SET lock_configuration = true")  # the query cannot re-enable file access
-    return con
+    return duckdb.connect(str(db_path), read_only=True, config=dict(SAFE_CONFIG))
 
 
 def to_markdown(columns: list[str], rows: list[tuple[object, ...]]) -> str:
