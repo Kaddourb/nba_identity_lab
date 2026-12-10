@@ -17,6 +17,7 @@ htmlcov/
 
 # Data: raw NBA data is never committed
 data/
+*.log
 *.duckdb
 *.duckdb.wal
 

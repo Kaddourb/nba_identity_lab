@@ -18,7 +18,8 @@ archetypes, badges, strengths and weaknesses. See [README.md](README.md) for the
 
 ## Working rules (non-negotiable)
 
-- Talk to the user **in French**. Code, comments, docs and commit messages are in **English**.
+- Talk to the user **in French**. Code, comments, docs, commit messages and the final product
+  (app UI and all user-facing text) are in **English**.
 - **Never commit or push without the user's explicit authorization**, every time.
 - Before any operation that deletes data, significantly changes the project or affects the GitHub
   repository: explain what and why, then wait for agreement.
@@ -51,7 +52,14 @@ uv sync                  # install / update the environment
 uv run pytest            # tests
 uv run ruff check .      # lint
 uv run ruff format .     # format
+
+uv run nba-identity-lab ingest       # download missing/stale data (current season: once a day)
+uv run nba-identity-lab build        # rebuild data/warehouse.duckdb from data/raw
+uv run nba-identity-lab check        # data-quality checks
+uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 ```
+
+A full ingestion (12 seasons, ~540 requests) takes about 20 minutes: run it in the background.
 
 **Machine note (user's Windows PC):** uv's default folders under AppData do not work from the Claude
 desktop app. Before uv commands in a Claude session, set:

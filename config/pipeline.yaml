@@ -1,0 +1,13 @@
+# Data pipeline settings. See docs/DECISIONS.md (#8, #9) for the reasoning behind these values.
+
+# First season ingested. 2015-16 is the first season where every source exists
+# (play types, hustle). The last season is always the current one.
+first_season: "2015-16"
+
+# Team analysis uses the regular season only (decision #9).
+season_type: "Regular Season"
+
+# Politeness towards stats.nba.com: pause between requests, timeout and retries.
+request_delay_seconds: 1.5
+timeout_seconds: 30
+max_retries: 3

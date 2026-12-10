@@ -18,15 +18,37 @@ makes every result traceable back to the raw data.
 
 ## Layers
 
-| Layer | Location (planned) | Responsibility |
-|---|---|---|
-| Ingestion | `src/nba_identity_lab/ingestion/` | Call `nba_api` politely (rate limiting, retries), cache raw responses under `data/raw/`, record snapshot dates for reproducibility. |
-| Warehouse | `src/nba_identity_lab/warehouse/` + `sql/` | Load raw data into DuckDB; SQL transformations `raw → staging → marts`; data-quality checks. |
-| Methodology | `config/` | YAML catalog of metrics (dimension, style/performance tag, direction, weight) and archetype/badge rules. |
-| Engine | `src/nba_identity_lab/engine/` | Pure Python, deterministic: per-season normalization, composite scores, rule-based archetypes and badges, confidence levels, and the evidence behind each result. |
-| App | `app/` | Streamlit interface reading the engine's outputs. |
+| Layer | Location | Status | Responsibility |
+|---|---|---|---|
+| Ingestion | `src/nba_identity_lab/ingestion/` | ✅ Phase 1 | Call `nba_api` politely (rate limiting, retries), store raw dated snapshots under `data/raw/`. |
+| Warehouse | `src/nba_identity_lab/warehouse/` | ✅ Phase 1 | Rebuild DuckDB from snapshots (`raw → staging`), data-quality checks, data dictionary. |
+| Methodology | `config/` | Phase 2 | YAML catalog of metrics (dimension, style/performance tag, direction, weight) and archetype/badge rules. `config/pipeline.yaml` already holds the ingestion settings. |
+| Engine | `src/nba_identity_lab/engine/` | Phase 3 | Pure Python, deterministic: per-season normalization, composite scores, rule-based archetypes and badges, confidence levels, and the evidence behind each result. |
+| App | `app/` | Phase 4 | Streamlit interface reading the engine's outputs. |
 
 Folders are created when their phase starts, not before.
+
+## Data pipeline (phase 1)
+
+```
+nba-identity-lab ingest      stats.nba.com → data/raw/<season_type>/<season>/<dataset>/<variant>/<date>.json
+nba-identity-lab build       data/raw → data/warehouse.duckdb  (schemas raw, staging)
+nba-identity-lab check       data-quality checks on staging (exit code 1 on failure)
+nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
+```
+
+- **Catalog.** Every dataset is declared once in `ingestion/catalog.py`: endpoint, parameters,
+  grain, description. 23 datasets, 45 requests per season. All requests ask for season **totals**.
+- **Snapshots.** Raw responses are saved as-is, one file per request and per day, and never modified.
+  Completed seasons are downloaded once; the current season at most once a day. The snapshot date
+  says exactly which data a profile is based on.
+- **Warehouse.** A derived artifact, rebuilt from scratch from the latest snapshots on every `build`
+  (written to a temporary file, then swapped in). `raw.*` keeps NBA.com column names; `staging.*`
+  uses `snake_case`, drops NBA.com rank columns, types dates, and adds `staging.dim_team`.
+- **Checks.** Coverage (30 teams per season), unique keys, games played consistent across tables,
+  game log adding up to season totals, `*_pct` columns within [0, 1], offensive play-type shares
+  summing to ~100%. `fail` = do not use; `warn` = source limitation to review and document.
+- **Tests** run on small synthetic responses with the real structure: no network, no NBA data in Git.
 
 ## Technology choices
 
@@ -45,5 +67,15 @@ Folders are created when their phase starts, not before.
 - `stats.nba.com` is unofficial, rate-limited and often blocks cloud servers. Hence a local cache and
   ingestion run from a local machine; the hosted demo will use precomputed outputs.
 - Endpoint schemas can change: ingestion validates columns and fails loudly.
-- Data availability depends on the era (tracking data from 2013-14, play types and hustle from 2015-16),
+- Data availability depends on the era (tracking data from 2013-14, play types from 2015-16),
   which matters for the future Career mode.
+
+## Known data limitations (found by the phase 1 checks)
+
+| Limitation | Evidence | Consequence for the engine |
+|---|---|---|
+| **Hustle stats are unusable in 2015-16** | Only 15 teams, 45 to 101 minutes each (vs ~3,950 for a full season) | Hustle metrics start in **2016-17** |
+| **Player tracking misses a few games** | 74 of 360 team-seasons have 1 to 3 games fewer than the box score (e.g. 79 of 82) | Normalize tracking totals by tracking's **own** games/minutes, never by box-score possessions |
+| Tracking `min` is player-minutes | ~19,700 per season (5 players x ~3,950) | Divide by 5 before comparing with team minutes |
+| Shortened seasons | 2019-20 (COVID suspension, 63-75 games) and 2020-21 (72 games) | Rates are comparable; totals are not. Relevant for calibration and Career mode |
+| `*_pct` columns that are not 0-1 shares | eFG% / TS% reach 1.5 on tiny player samples; `paint_touch_pts_pct` is points per touch; some TOV% are on 0-100 | Documented exceptions in `warehouse/checks.py`; small player samples need a minimum-minutes filter |
