@@ -34,6 +34,18 @@ Metrics that combine several tables (ratios across tables, half-court efficiency
 in SQL into `staging.team_derived` (`src/nba_identity_lab/warehouse/derived.py`), then referenced
 like any other column.
 
+## How the engine applies it
+
+- **z-scores** use the season's mean and **sample** standard deviation over the teams with a value.
+- **Percentile** = share of the *other* teams of the season below the team, ties counting half,
+  from 0 (lowest) to 100 (highest).
+- A score is the weighted mean of sign x z-score of its metrics. Because correlated metrics are
+  averaged, a composite score is not itself a z-score: it is only read through its percentile.
+- **A score needs all its inputs.** If one metric is missing for a team-season, the score is left
+  empty rather than computed from part of its inputs (decision #21). In practice: Physicality's style
+  in 2015-16 (no hustle data) and Continuity in 2015-16 (no previous season ingested).
+- Data a source cannot be trusted with is never scored: hustle before 2016-17.
+
 ## Dimensions
 
 ### Pace & Transition

@@ -56,6 +56,10 @@ def test_structure_formulas(con) -> None:
             0.5,  # A and B played for team 1 in 2024-25; C (other team) and D did not
         )
     )
+    first_season = con.execute(
+        "SELECT continuity FROM staging.team_structure WHERE season = '2024-25'"
+    ).fetchall()
+    assert first_season == [(None,), (None,)]  # no 2023-24 data: continuity is unknown
 
 
 def test_rows_belong_to_the_requested_team(tmp_path) -> None:

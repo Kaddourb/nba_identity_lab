@@ -19,9 +19,11 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from nba_identity_lab.engine.marts import build_marts
 from nba_identity_lab.ingestion.catalog import CATALOG, DatasetSpec
 from nba_identity_lab.ingestion.parse import to_frame
 from nba_identity_lab.ingestion.raw_store import RawStore
+from nba_identity_lab.methodology import Methodology
 from nba_identity_lab.warehouse.derived import (
     DERIVED_TABLE,
     STRUCTURE_TABLE,
@@ -94,7 +96,10 @@ def staging_select(dataset: str, columns: list[str]) -> str:
     return ",\n    ".join(parts)
 
 
-def build_warehouse(store: RawStore, db_path: Path) -> BuildReport:
+def build_warehouse(
+    store: RawStore, db_path: Path, methodology: Methodology | None = None
+) -> BuildReport:
+    """Rebuild the warehouse; with a methodology, also compute the engine's ``marts`` tables."""
     report = BuildReport()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = db_path.with_suffix(".building.duckdb")
@@ -143,6 +148,9 @@ def build_warehouse(store: RawStore, db_path: Path) -> BuildReport:
         structure_rows = build_structure(con, set(report.tables))
         if structure_rows is not None:
             report.tables[STRUCTURE_TABLE] = structure_rows
+
+        if methodology is not None:
+            report.tables.update(build_marts(con, methodology))
 
     _replace(tmp_path, db_path)  # the previous warehouse is only replaced once the build succeeded
     return report

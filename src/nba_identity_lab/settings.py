@@ -52,6 +52,10 @@ class Paths:
         return self.data_dir / "warehouse.duckdb"
 
     @property
+    def methodology(self) -> Path:
+        return self.config_dir / "methodology.yaml"
+
+    @property
     def data_dictionary(self) -> Path:
         return self.root / "docs" / "DATA_DICTIONARY.md"
 
