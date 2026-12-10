@@ -50,6 +50,21 @@ nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
   summing to ~100%. `fail` = do not use; `warn` = source limitation to review and document.
 - **Tests** run on small synthetic responses with the real structure: no network, no NBA data in Git.
 
+## Exploring the data with Claude (MCP)
+
+`src/nba_identity_lab/mcp_server.py` is a small [MCP](https://modelcontextprotocol.io) server,
+declared in `.mcp.json`, that Claude Code starts automatically in this folder. It gives Claude three
+tools on the warehouse: `list_tables`, `describe_table` and `run_query` (SQL, up to 200 rows).
+
+Safety (`warehouse/query.py`, covered by tests):
+
+- every call opens a short-lived **read-only** connection: no query can modify the warehouse;
+- external file access is disabled and locked: no query can read or write other files;
+- no lock is held between calls, so `build` can replace the warehouse at any time.
+
+A custom server was preferred to the generic `mcp-server-motherduck`: that one keeps a read-write
+connection open, which would lock the file and block `build`.
+
 ## Technology choices
 
 | Need | Choice | Why | Alternatives considered |

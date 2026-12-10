@@ -12,6 +12,7 @@ so it is always consistent with the snapshots and never edited by hand.
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -119,5 +120,18 @@ def build_warehouse(store: RawStore, db_path: Path) -> BuildReport:
                 "SELECT count(*) FROM staging.dim_team"
             ).fetchone()[0]  # type: ignore[index]
 
-    tmp_path.replace(db_path)  # the previous warehouse is only replaced once the build succeeded
+    _replace(tmp_path, db_path)  # the previous warehouse is only replaced once the build succeeded
     return report
+
+
+def _replace(source: Path, target: Path, attempts: int = 10, pause: float = 0.5) -> None:
+    """Swap the new warehouse in. On Windows this fails while a reader (e.g. the MCP server)
+    has the file open for a moment, so retry briefly."""
+    for attempt in range(attempts):
+        try:
+            source.replace(target)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(pause)
