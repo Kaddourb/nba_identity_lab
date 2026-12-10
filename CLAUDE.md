@@ -61,6 +61,13 @@ uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 
 A full ingestion (12 seasons, ~540 requests) takes about 20 minutes: run it in the background.
 
+## Exploring the data
+
+To answer questions about the data, use the **`nba-warehouse` MCP tools** (`list_tables`,
+`describe_table`, `run_query`, read-only) rather than ad-hoc Python scripts. Query the `staging`
+schema; values are season totals. Column meanings: `docs/DATA_DICTIONARY.md`; known source
+limitations: `docs/ARCHITECTURE.md`.
+
 **Machine note (user's Windows PC):** uv's default folders under AppData do not work from the Claude
 desktop app. Before uv commands in a Claude session, set:
 `$env:UV_PYTHON_INSTALL_DIR = "$env:USERPROFILE\.uv\python"; $env:UV_CACHE_DIR = "$env:USERPROFILE\.uv\cache"`

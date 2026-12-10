@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "nba-warehouse": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--no-sync", "--quiet", "python", "-m", "nba_identity_lab.mcp_server"]
+    }
+  }
+}
