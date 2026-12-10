@@ -1,0 +1,74 @@
+# NBA Identity Lab
+
+> Turning NBA team statistics into explainable play-style identities.
+
+**Status:** 🚧 Phase 0 (foundations). No data or analysis yet.
+
+## What it is
+
+NBA Identity Lab describes **how** each NBA franchise plays: what characterizes it, its strengths and
+weaknesses, and how its identity changes from season to season.
+
+It is not a power ranking. A team can have a very strong offensive identity without being efficient,
+so the project keeps two things apart:
+
+- **Style**: what a team does (shot diet, pace, ball movement…).
+- **Performance**: how well it does it (efficiency, results).
+
+### Six dimensions
+
+| Dimension | Question it answers |
+|---|---|
+| Offensive Identity | How does the team create and take its shots? |
+| Defensive Identity | What does it allow, and what does it take away? |
+| Pace & Transition | How fast does it play, and how much does it run? |
+| Ball Movement | Does the ball move, or does it stick? |
+| Physicality & Rebounding | Does it win the paint and the glass? |
+| Team Structure | Is production shared or concentrated? |
+
+### Three analysis modes (progressive)
+
+- **Current Identity**: the current season.
+- **Recent Identity**: current + previous season.
+- **Career Identity**: the franchise's identity over many seasons.
+
+### Principles
+
+- A **deterministic, explainable** statistical engine produces every profile, archetype and badge.
+- Every result can be traced back to concrete numbers ("why this badge?").
+- The methodology (metrics, weights, thresholds) lives in readable configuration files, not hidden in code.
+- An LLM may at most rephrase computed results. It never invents numbers or assigns archetypes.
+
+## Roadmap
+
+| Phase | Content | Status |
+|---|---|---|
+| 0 | Foundations: project skeleton, tooling, CI, documentation | 🚧 In progress |
+| 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | ⏳ |
+| 2 | Methodology: metric catalog, normalization, archetype rules | ⏳ |
+| 3 | Engine: scores, archetypes, badges, confidence | ⏳ |
+| 4 | App: Streamlit MVP (Current Identity, 2025-26 & 2026-27) | ⏳ |
+| 5+ | Recent and Career modes, optional LLM narration | ⏳ |
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Getting started
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync               # create the environment and install dependencies
+uv run pytest         # run the tests
+uv run ruff check .   # lint
+uv run nba-identity-lab
+```
+
+## Data
+
+Statistics come from NBA.com through the community library
+[`nba_api`](https://github.com/swar/nba_api). Raw NBA data is **not** redistributed in this repository.
+It is downloaded locally into `data/`, which is ignored by Git.
+
+## License
+
+Code released under the [MIT License](LICENSE). NBA data belongs to its respective owners.
