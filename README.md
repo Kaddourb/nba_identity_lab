@@ -61,7 +61,7 @@ uv sync               # create the environment and install dependencies
 uv run pytest         # run the tests
 uv run ruff check .   # lint
 
-uv run nba-identity-lab ingest       # download 2015-16 → current season (~20 min the first time)
+uv run nba-identity-lab ingest       # download 2015-16 → current season (~40 min the first time)
 uv run nba-identity-lab build        # build the DuckDB warehouse
 uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md

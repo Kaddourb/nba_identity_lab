@@ -258,6 +258,145 @@ metrics:
     sign: 1
     source: {table: tracking_drives, column: drives, per: 100_possessions}
 
+  opp_three_point_rate:
+    label: Threes allowed
+    description: Share of opponents' field-goal attempts taken from three.
+    kind: style
+    sign: 1
+    source: {table: team_derived, column: opp_three_point_rate}
+
+  opp_rim_rate:
+    label: Rim attempts allowed
+    description: >-
+      Share of opponents' field-goal attempts taken in the restricted area. Partly execution
+      (r = -0.33 with net rating), at the edge of the alert threshold.
+    kind: style
+    sign: -1  # fewer rim attempts allowed = protects the paint
+    source: {table: team_derived, column: opp_rim_rate}
+
+  forced_turnovers:
+    label: Forced turnovers
+    description: Opponent turnovers per 100 plays.
+    kind: style
+    sign: 1
+    source: {table: team_four_factors, column: opp_tov_pct}
+
+  fouls_allowed_rate:
+    label: Free throws allowed
+    description: Opponent free-throw attempts per opponent field-goal attempt.
+    kind: style
+    sign: 1  # pressure defenses foul more (r = 0.41 with forced turnovers)
+    source: {table: team_four_factors, column: opp_fta_rate}
+
+  defensive_rating:
+    label: Defensive rating
+    description: >-
+      Points allowed per 100 possessions, all possessions: transition defense included.
+    kind: performance
+    sign: -1  # fewer points allowed is better
+    source: {table: team_advanced, column: def_rating}
+
+  opp_midrange_rate:
+    label: Mid-range attempts allowed
+    description: Share of opponents' field-goal attempts taken from mid-range.
+    kind: performance
+    sign: 1  # pushing opponents to mid-range is what good defenses achieve
+    source: {table: team_derived, column: opp_midrange_rate}
+
+  deflections:
+    label: Deflections
+    description: Deflections per 100 possessions (hustle, 2016-17+).
+    kind: style
+    sign: 1
+    source: {table: team_hustle, column: deflections, per: 100_possessions}
+
+  blocks:
+    label: Blocks
+    description: Blocked shots per 100 possessions.
+    kind: style
+    sign: 1
+    source: {table: team_base, column: blk, per: 100_possessions}
+
+  opp_transition_frequency:
+    label: Transition allowed
+    description: >-
+      Share of opponents' possessions played in transition (Synergy). Partly a consequence of the
+      team's own offense (turnovers, crashing the offensive glass).
+    kind: style
+    sign: 1
+    source:
+      table: play_types
+      column: poss_pct
+      where: {play_type: transition, type_grouping: defensive}
+
+  opp_transition_ppp:
+    label: Transition defense efficiency
+    description: Opponents' points per possession in transition (Synergy). Unstable year to year.
+    kind: performance
+    sign: -1
+    source:
+      table: play_types
+      column: ppp
+      where: {play_type: transition, type_grouping: defensive}
+
+  halfcourt_defensive_rating:
+    label: Half-court defensive rating
+    description: Points allowed per 100 possessions outside opponents' transition.
+    kind: performance
+    sign: -1
+    source: {table: team_derived, column: halfcourt_defensive_rating}
+
+  usage_concentration:
+    label: Usage concentration
+    description: >-
+      How concentrated the team's plays (FGA + 0.44 x FTA + TOV) are among its players
+      (Herfindahl index): high = star-driven, low = shared.
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: usage_concentration}
+
+  minutes_weighted_age:
+    label: Experience
+    description: Average player age, weighted by minutes played.
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: minutes_weighted_age}
+
+  continuity:
+    label: Continuity
+    description: Share of minutes played by players who played for the team the season before.
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: continuity}
+
+  top2_shot_share:
+    label: Top-two shot share
+    description: Share of field-goal attempts taken by the team's two most frequent shooters.
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: top2_shot_share}
+
+  top_player_play_share:
+    label: Top player's share of plays
+    description: Share of the team's plays used by its most used player.
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: top_player_play_share}
+
+  rotation_depth:
+    label: Rotation depth
+    description: Effective number of players, by minutes (inverse Herfindahl index).
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: rotation_depth}
+
+  bench_minutes_share:
+    label: Bench minutes
+    description: Share of minutes played outside the team's five most used players.
+    kind: context
+    sign: 1
+    source: {table: team_structure, column: bench_minutes_share}
+
 dimensions:
   pace_transition:
     label: Pace & Transition
@@ -329,3 +468,49 @@ dimensions:
       - paint_points_share       # counts points, so depends on shooting; r = 0.65 with rim rate
       - pick_and_roll_frequency  # weakly tied to either facet
       - drives                   # weakly tied to either facet
+
+  defensive_identity:
+    label: Defensive Identity
+    question: What does the defense give up, and how much risk does it take?
+    # Two directions, like the offense: the scheme (protect the paint or run shooters off the line)
+    # and the risk taken (pressure). Never merged (decision #16).
+    facets:
+      shot_profile_allowed:
+        label: Shot profile allowed
+        description: >-
+          High = protects the paint and concedes threes; low = runs shooters off the line and
+          concedes the rim.
+        metrics:
+          opp_three_point_rate: 1
+          opp_rim_rate: 1
+      pressure:
+        label: Pressure
+        description: High = aggressive, gambling defense (forces turnovers, fouls); low = cautious.
+        metrics:
+          forced_turnovers: 1
+          fouls_allowed_rate: 1
+    performance:
+      defensive_rating: 1  # all possessions, so transition defense is included
+    evidence:
+      - opp_midrange_rate           # mostly execution (r = 0.34 with net rating), most stable (0.91)
+      - deflections                 # r = 0.83 with forced turnovers; hustle from 2016-17 only
+      - blocks                      # rim protection, partly execution (r = 0.31 with net rating)
+      - opp_transition_frequency    # transition defense, partly caused by the team's own offense
+      - opp_transition_ppp          # transition defense, unstable (r = 0.33 year to year)
+      - halfcourt_defensive_rating  # r = 0.97 with defensive rating
+
+  team_structure:
+    label: Team Structure
+    question: What does the roster look like?
+    # A CONTEXT dimension (decision #19): roster structure mostly reflects the team's situation
+    # (contending or rebuilding, healthy or injured, stable or reshuffled), not how it plays.
+    # Indicators are shown one by one as percentiles; no score, no role in archetypes.
+    indicators:
+      - usage_concentration   # shared (low) to star-driven (high)
+      - minutes_weighted_age  # young (low) to veteran (high)
+      - continuity            # reshuffled (low) to stable (high)
+    evidence:
+      - top2_shot_share        # r = 0.91 with usage concentration
+      - top_player_play_share  # the star's own load (r = 0.81 with usage concentration)
+      - rotation_depth         # r = -0.86 with usage concentration; unstable (0.25)
+      - bench_minutes_share    # r = 0.95 with rotation depth

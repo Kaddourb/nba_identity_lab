@@ -76,5 +76,24 @@ def test_a_metric_is_scored_in_one_dimension_only(raw) -> None:
     invalid(raw, score_pace_twice)
 
 
+def test_context_dimension_has_indicators_only(raw) -> None:
+    structure = load_methodology(CONFIG).dimensions["team_structure"]
+    assert structure.is_context
+    assert set(structure.scored_metrics().values()) == {"context"}
+    invalid(raw, lambda d: d["dimensions"]["team_structure"].update(performance={"pace": 1}))
+    invalid(raw, lambda d: d["dimensions"]["team_structure"].update(indicators=[]))
+
+
+def test_context_metrics_never_enter_scores(raw) -> None:
+    def score_age_as_style(d):
+        d["dimensions"]["ball_movement"]["style"]["minutes_weighted_age"] = 1
+
+    invalid(raw, score_age_as_style)
+
+
+def test_identity_dimension_needs_performance(raw) -> None:
+    invalid(raw, lambda d: d["dimensions"]["ball_movement"].pop("performance"))
+
+
 def test_typos_in_keys_are_rejected(raw) -> None:
     invalid(raw, lambda d: d["metrics"]["pace"].update(wieght=1))

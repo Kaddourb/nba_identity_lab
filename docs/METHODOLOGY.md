@@ -6,8 +6,9 @@ is [`config/methodology.yaml`](../config/methodology.yaml); validated decisions 
 
 ## Framework
 
-1. **Metrics.** Each metric is read from a staging table and tagged **style** (what a team does)
-   or **performance** (how well it does it). The two are never mixed (decision #2).
+1. **Metrics.** Each metric is read from a staging table and tagged **style** (what a team does),
+   **performance** (how well it does it) or **context** (the team's situation, e.g. its roster).
+   Style and performance are never mixed (decision #2); context is shown, never scored (#19).
 2. **Season-relative scores.** Each metric becomes a z-score within its season:
    `(team value - season mean) / season standard deviation`. A team is only ever compared with the
    teams of the same season, because the league changes fast: the share of shots taken from three
@@ -143,5 +144,76 @@ possessions from NBA.com's totals, and the two sources count possessions slightl
 League-wide it stays close to the offensive rating (2025-26: 115.1 vs 114.8), and it is only used
 relative to the season, so the approximation does not bias comparisons between teams.
 
-Archetypes (phase 3) can combine the facets, e.g. "three-point, system-created" (Golden State)
+Archetypes (phase 3) can combine the facets (offense), e.g. "three-point, system-created" (Golden State)
 versus "three-point, one-on-one" (Boston).
+
+### Defensive Identity
+
+*What does the defense give up, and how much risk does it take?*
+
+Like the offense, the defense has two directions: its **scheme** (protect the paint or run shooters
+off the line) and the **risk** it takes. Two facets, never merged.
+
+| Role | Metric | Weight | Why |
+|---|---|---|---|
+| Style, facet **Shot profile allowed** | Threes allowed (share of opponents' attempts) | 1/2 | A scheme choice: unrelated to winning (r = -0.03), stable (0.74) |
+| Style, facet **Shot profile allowed** | Rim attempts allowed (inverted) | 1/2 | Opposite of threes allowed (r = -0.32). Partly execution (r = -0.33 with net rating), at the edge of the alert threshold |
+| Style, facet **Pressure** | Forced turnovers | 1/2 | Risk-taking; almost unrelated to winning (r = 0.10) |
+| Style, facet **Pressure** | Free throws allowed | 1/2 | Pressure defenses also foul more (r = 0.41 with forced turnovers) |
+| Performance | Defensive rating (inverted) | 1 | Points allowed per 100 possessions, **transition defense included** (r = -0.79 with net rating) |
+| Evidence | Mid-range attempts allowed | - | Pushing opponents to mid-range is mostly execution (r = 0.34), and the most stable trait (0.91) |
+| Evidence | Deflections | - | r = 0.83 with forced turnovers; hustle data from 2016-17 only |
+| Evidence | Blocks | - | Rim protection, partly execution (r = 0.31) |
+| Evidence | Transition allowed, transition defense efficiency | - | Frequency is partly caused by the team's own offense (turnovers, offensive rebounding); efficiency is unstable (r = 0.33 year to year) |
+| Evidence | Half-court defensive rating | - | r = 0.97 with defensive rating |
+
+High *Shot profile allowed* = protects the paint and concedes threes; low = runs shooters off the
+line and concedes the rim. High *Pressure* = aggressive, gambling defense; low = cautious.
+
+**Transition defense** is part of the performance score through the defensive rating, and is shown
+explicitly as evidence. Unlike the offense there is no double counting to avoid: Pace & Transition
+only scores the team's own offensive transition.
+
+What the data showed:
+
+- **Two good defenses, opposite schemes (2025-26).** Boston lets opponents shoot threes (45% of
+  their attempts) but closes the rim (21%); Minnesota does the opposite (38% threes, 31% rim). Their
+  defensive ratings are almost equal: 111.7 and 112.5.
+- **Pressure is not quality (2026-27).** San Antonio has the best defense (107.5) while fouling very
+  little (0.214 free throws per opponent attempt); the Lakers force many turnovers (18%) for an
+  average defense (112.1).
+
+### Team Structure (context dimension)
+
+*What does the roster look like?*
+
+**Team Structure is a context dimension, not a playing identity** (decision #19). Its metrics
+mostly reflect the team's **situation** rather than a way of playing: losing teams spread minutes
+across many young players (rebuilding, injuries), good teams lean on their stars, who are often
+veterans. Concentration is linked to winning (r = 0.61) and unstable (0.35 year to year) for that
+reason, not because it is a performance.
+
+So Team Structure has **no score and no role in style archetypes**: three indicators are shown one
+by one, as percentiles within the season. They may feed **context badges** clearly labelled as
+such (e.g. "Young roster", "Reshuffled roster").
+
+| Role | Metric | Why |
+|---|---|---|
+| Indicator **Concentration** | Usage concentration | Herfindahl index of plays (FGA + 0.44 x FTA + TOV): shared (low) to star-driven (high) |
+| Indicator **Experience** | Minutes-weighted age | Young (low) to veteran (high); the most stable structure metric (r = 0.69) |
+| Indicator **Continuity** | Share of minutes from returning players | Reshuffled (low) to stable (high); changes by nature (r = 0.15 year to year) |
+| Evidence | Top-two shot share | r = 0.91 with usage concentration |
+| Evidence | Top player's share of plays | The star's own load (r = 0.81 with usage concentration) |
+| Evidence | Rotation depth, bench minutes | r = -0.86 / -0.87 with usage concentration; unstable (0.25 / 0.31) |
+
+**Data.** Indicators are computed from per-team player stats (`player_team_base`): a player traded
+mid-season counts only for the games he played for each team. Season totals per player
+(`player_base`) credit his whole season to his last team, which distorted up to 40% of a team's
+minutes (10% on average). A quality check verifies that per-team player minutes add up to five
+players for every team minute.
+
+What the data showed (2025-26, per-team stats): Memphis, Washington and Brooklyn used the
+equivalent of 16 to 19 players, with an average age of 24-25 and net ratings from -6 to -12;
+Houston and Boston gave 34-36% of their shots to their top two shooters, used the equivalent of
+10-11 players, and had net ratings of +5.4 and +8.3. Golden State shows that context is not destiny:
+a veteran, stable roster (29.2 years, 81% continuity) that still shares the ball widely.

@@ -1,7 +1,7 @@
 import duckdb
 import pytest
 
-from nba_identity_lab.warehouse.derived import build_derived
+from nba_identity_lab.warehouse.derived import REQUIRED_TABLES, build_derived
 
 
 @pytest.fixture
@@ -24,17 +24,27 @@ def con() -> duckdb.DuckDBPyConnection:
         "1950 AS pull_up_fga"
     )
     con.execute(
-        f"CREATE TABLE staging.play_types AS SELECT {key}, 1 AS team_id, "
-        "'transition' AS play_type, 'offensive' AS type_grouping, 1500 AS poss, 1800 AS pts"
+        f"CREATE TABLE staging.team_opponent AS SELECT {key}, 1 AS team_id, "
+        "7500 AS opp_fga, 3000 AS opp_fg3a, 8800 AS opp_pts"
+    )
+    con.execute(
+        f"CREATE TABLE staging.team_shot_zones_opponent AS SELECT {key}, 1 AS team_id, "
+        "1875 AS restricted_area_opp_fga, 750 AS mid_range_opp_fga"
+    )
+    con.execute(
+        f"CREATE TABLE staging.play_types AS "
+        f"SELECT {key}, 1 AS team_id, 'transition' AS play_type, 'offensive' AS type_grouping, "
+        "1500 AS poss, 1800 AS pts "
+        f"UNION ALL SELECT {key}, 1, 'transition', 'defensive', 1200, 1320"
     )
     return con
 
 
 def test_derived_formulas(con) -> None:
-    tables = {"team_advanced", "team_base", "team_shot_zones", "tracking_pull_up", "play_types"}
-    assert build_derived(con, tables) == 1
+    assert build_derived(con, set(REQUIRED_TABLES)) == 1
     row = con.execute(
-        "SELECT three_point_rate, rim_rate, midrange_rate, pull_up_share, halfcourt_efficiency "
+        "SELECT three_point_rate, rim_rate, midrange_rate, pull_up_share, halfcourt_efficiency, "
+        "opp_three_point_rate, opp_rim_rate, opp_midrange_rate, halfcourt_defensive_rating "
         "FROM staging.team_derived"
     ).fetchone()
     assert row == pytest.approx(
@@ -44,6 +54,10 @@ def test_derived_formulas(con) -> None:
             0.10,  # 800 / 8000
             1950 / (8000 * 78 / 80),  # = 0.25: attempts prorated to the tracked games
             100 * (9000 - 1800) / (8000 - 1500),  # points per 100 outside transition
+            0.40,  # 3000 / 7500
+            0.25,  # 1875 / 7500
+            0.10,  # 750 / 7500
+            100 * (8800 - 1320) / (8000 - 1200),  # allowed per 100 outside opp. transition
         )
     )
 

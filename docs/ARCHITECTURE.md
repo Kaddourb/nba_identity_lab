@@ -38,7 +38,11 @@ nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
 ```
 
 - **Catalog.** Every dataset is declared once in `ingestion/catalog.py`: endpoint, parameters,
-  grain, description. 23 datasets, 45 requests per season. All requests ask for season **totals**.
+  grain, description. 24 datasets, 75 requests per season (including one per team for per-team
+  player stats, decision #20). All requests ask for season **totals**.
+- **Derived tables.** After staging, `build` computes `staging.team_derived` (cross-table team
+  metrics) and `staging.team_structure` (roster structure from per-team player stats), with their
+  SQL formulas in `warehouse/derived.py`.
 - **Snapshots.** Raw responses are saved as-is, one file per request and per day, and never modified.
   Completed seasons are downloaded once; the current season at most once a day. The snapshot date
   says exactly which data a profile is based on.

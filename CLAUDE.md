@@ -59,7 +59,7 @@ uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 ```
 
-A full ingestion (12 seasons, ~540 requests) takes about 20 minutes: run it in the background.
+A full ingestion (12 seasons, ~900 requests) takes about 40 minutes: run it in the background.
 
 ## Exploring the data
 

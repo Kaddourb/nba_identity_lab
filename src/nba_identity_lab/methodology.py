@@ -13,9 +13,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from nba_identity_lab.ingestion.catalog import CATALOG_BY_NAME
-from nba_identity_lab.warehouse.derived import DERIVED_TABLE
+from nba_identity_lab.warehouse.derived import DERIVED_TABLE, STRUCTURE_TABLE
 
-KNOWN_TABLES = frozenset(CATALOG_BY_NAME) | {DERIVED_TABLE}
+KNOWN_TABLES = frozenset(CATALOG_BY_NAME) | {DERIVED_TABLE, STRUCTURE_TABLE}
 
 
 class _Strict(BaseModel):
@@ -57,10 +57,16 @@ class Source(_Strict):
         return self
 
 
+Kind = Literal["style", "performance", "context"]
+
+
 class Metric(_Strict):
+    """``context`` metrics describe a team's situation (e.g. its roster), not how it plays:
+    they are shown, never part of a style or performance score, never used by archetypes."""
+
     label: str
     description: str
-    kind: Literal["style", "performance"]
+    kind: Kind
     sign: Literal[1, -1]
     source: Source
 
@@ -74,19 +80,38 @@ class Facet(_Strict):
 
 
 class Dimension(_Strict):
-    """A dimension has either one ``style`` score or several style ``facets``, never both."""
+    """Two shapes (decision #19):
+
+    * an **identity** dimension: one ``style`` score or several style ``facets`` (never both),
+      plus a ``performance`` score;
+    * a **context** dimension: only ``indicators`` (context metrics shown one by one), no score
+      and no role in archetypes.
+    """
 
     label: str
     question: str
     style: dict[str, float] | None = None
     facets: dict[str, Facet] | None = None
-    performance: dict[str, float]
+    performance: dict[str, float] | None = None
+    indicators: list[str] | None = None
     evidence: list[str] = Field(default_factory=list)
+
+    @property
+    def is_context(self) -> bool:
+        return self.indicators is not None
 
     @model_validator(mode="after")
     def _shape(self) -> Dimension:
+        if self.is_context:
+            if self.style is not None or self.facets is not None or self.performance is not None:
+                raise ValueError(f"{self.label}: a context dimension has only `indicators`")
+            if not self.indicators:
+                raise ValueError(f"{self.label}: no indicator")
+            return self
         if (self.style is None) == (self.facets is None):
             raise ValueError(f"{self.label}: give either `style` or `facets`, not both or neither")
+        if self.performance is None:
+            raise ValueError(f"{self.label}: an identity dimension needs a `performance` score")
         for name, weights in self.style_scores_raw().items():
             _check_weights(f"{self.label} / {name}", weights)
         _check_weights(f"{self.label} / performance", self.performance)
@@ -103,17 +128,23 @@ class Dimension(_Strict):
 
     def normalized(self, part: Literal["style", "performance"]) -> dict[str, float]:
         if part == "performance":
+            if self.performance is None:
+                raise ValueError(f"{self.label} is a context dimension: no performance score")
             return _normalize(self.performance)
         if self.style is None:
-            raise ValueError(f"{self.label} has facets: use style_scores()")
+            raise ValueError(f"{self.label} has no single style score: use style_scores()")
         return _normalize(self.style)
 
-    def scored_metrics(self) -> dict[str, Literal["style", "performance"]]:
-        """Every scored metric with the part it is scored in; each may appear only once."""
-        scored: dict[str, Literal["style", "performance"]] = {}
-        parts: list[tuple[Literal["style", "performance"], dict[str, float]]] = [
+    def scored_metrics(self) -> dict[str, Kind]:
+        """Every metric the dimension uses with its role; each may appear only once.
+
+        Context indicators are listed with the role ``context``.
+        """
+        scored: dict[str, Kind] = {}
+        parts: list[tuple[Kind, dict[str, float]]] = [
             *(("style", w) for w in self.style_scores_raw().values()),
-            ("performance", self.performance),
+            ("performance", self.performance or {}),
+            ("context", dict.fromkeys(self.indicators or [], 1.0)),
         ]
         for part, weights in parts:
             for metric in weights:

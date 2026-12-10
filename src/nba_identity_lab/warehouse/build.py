@@ -22,7 +22,12 @@ import pandas as pd
 from nba_identity_lab.ingestion.catalog import CATALOG, DatasetSpec
 from nba_identity_lab.ingestion.parse import to_frame
 from nba_identity_lab.ingestion.raw_store import RawStore
-from nba_identity_lab.warehouse.derived import DERIVED_TABLE, build_derived
+from nba_identity_lab.warehouse.derived import (
+    DERIVED_TABLE,
+    STRUCTURE_TABLE,
+    build_derived,
+    build_structure,
+)
 
 META_COLUMNS = ("season", "season_type", "snapshot_date")
 
@@ -49,9 +54,20 @@ def snake_case(name: str) -> str:
 def load_raw_frame(store: RawStore, spec: DatasetSpec) -> pd.DataFrame | None:
     frames = []
     for snapshot in store.latest_snapshots(spec.name):
-        frame = to_frame(RawStore.load(snapshot.path)["response"])
+        payload = RawStore.load(snapshot.path)
+        frame = to_frame(payload["response"])
         if frame.empty:
             continue
+        if spec.team_from_variant:
+            # TEAM_ID / TEAM_ABBREVIATION describe the player's current team: keep them under
+            # explicit names, and set TEAM_ID to the team the request was filtered on.
+            frame = frame.rename(
+                columns={
+                    "TEAM_ID": "PLAYER_CURRENT_TEAM_ID",
+                    "TEAM_ABBREVIATION": "PLAYER_CURRENT_TEAM_ABBREVIATION",
+                }
+            )
+            frame.insert(0, "TEAM_ID", int(payload["meta"]["params"][spec.team_from_variant]))
         frame.insert(0, "season", snapshot.season)
         frame.insert(1, "season_type", store.season_type)
         frame.insert(2, "snapshot_date", pd.Timestamp(snapshot.snapshot_date))
@@ -124,6 +140,9 @@ def build_warehouse(store: RawStore, db_path: Path) -> BuildReport:
         derived_rows = build_derived(con, set(report.tables))
         if derived_rows is not None:
             report.tables[DERIVED_TABLE] = derived_rows
+        structure_rows = build_structure(con, set(report.tables))
+        if structure_rows is not None:
+            report.tables[STRUCTURE_TABLE] = structure_rows
 
     _replace(tmp_path, db_path)  # the previous warehouse is only replaced once the build succeeded
     return report
