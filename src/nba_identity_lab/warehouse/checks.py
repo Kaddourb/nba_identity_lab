@@ -36,6 +36,9 @@ PCT_EXCEPTIONS: dict[str, tuple[float, float, str]] = {
 # limitation of the source, not a pipeline error, up to this many games.
 TRACKING_MISSING_GAMES_TOLERANCE = 5
 
+# Per-team player minutes should equal five players x team minutes (rounding aside).
+PLAYER_MINUTES_RATIO_RANGE = (0.98, 1.02)
+
 # Offensive play-type frequencies should cover (almost) all possessions of a team.
 PLAY_TYPE_SHARE_RANGE = (0.95, 1.05)
 
@@ -69,7 +72,7 @@ def check_coverage(con: duckdb.DuckDBPyConnection, seasons: Iterable[str]) -> li
     results = []
     tables = _tables(con)
     for spec in CATALOG:
-        if spec.grain not in ("team", "team_play_type"):
+        if spec.grain not in ("team", "team_play_type", "player_team"):
             continue
         if spec.name not in tables:
             results.append(CheckResult("coverage", spec.name, "fail", "table missing"))
@@ -218,6 +221,28 @@ def check_play_type_shares(con: duckdb.DuckDBPyConnection) -> list[CheckResult]:
     return results
 
 
+def check_player_team_minutes(con: duckdb.DuckDBPyConnection) -> list[CheckResult]:
+    """Per-team player minutes add up to five players on the floor for every team minute."""
+    if not {"player_team_base", "team_base"} <= _tables(con):
+        return []
+    low, high = PLAYER_MINUTES_RATIO_RANGE
+    row = con.execute(
+        f"""
+        SELECT count(*) FILTER (WHERE ratio NOT BETWEEN {low} AND {high}), min(ratio), max(ratio)
+        FROM (
+            SELECT p.season, p.team_id, sum(p.min) / (5 * any_value(b.min)) AS ratio
+            FROM staging.player_team_base p
+            JOIN staging.team_base b USING (season, team_id)
+            GROUP BY p.season, p.team_id
+        )
+        """
+    ).fetchone()
+    off_range, lowest, highest = row  # type: ignore[misc]
+    status: Status = "ok" if off_range == 0 else "fail"
+    detail = f"player minutes / (5 x team minutes) from {lowest:.3f} to {highest:.3f}"
+    return [CheckResult("player_minutes", "player_team_base", status, detail)]
+
+
 def run_checks(con: duckdb.DuckDBPyConnection, seasons: Iterable[str]) -> list[CheckResult]:
     seasons = list(seasons)
     return [
@@ -227,4 +252,5 @@ def run_checks(con: duckdb.DuckDBPyConnection, seasons: Iterable[str]) -> list[C
         *check_game_log_totals(con),
         *check_percent_ranges(con),
         *check_play_type_shares(con),
+        *check_player_team_minutes(con),
     ]

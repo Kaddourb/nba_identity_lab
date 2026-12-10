@@ -13,9 +13,11 @@ Every table also has `season`, `season_type` and `snapshot_date` (the day the da
 | [`play_types`](#play_types) | season, team_id, play_type, type_grouping | 2015-16 → 2026-27 (12) | 7920 | Synergy play types (isolation, pick-and-roll, transition...): frequency and points per possession, offensive and defensive. One row per team, play type and side. |
 | [`player_advanced`](#player_advanced) | season, player_id | 2015-16 → 2026-27 (12) | 6460 | Advanced player stats, including usage rate and possessions. |
 | [`player_base`](#player_base) | season, player_id | 2015-16 → 2026-27 (12) | 6460 | Traditional box score totals per player (team = last team of the season). |
+| [`player_team_base`](#player_team_base) | season, team_id, player_id | 2015-16 → 2026-27 (12) | 7306 | Box score totals per player **and team**: a player traded mid-season has one row per team he played for (player_base credits his whole season to his last team). |
 | [`team_advanced`](#team_advanced) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Advanced team ratings: offensive/defensive/net rating, pace, possessions, AST%, REB%. |
 | [`team_base`](#team_base) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Traditional box score totals per team. |
 | [`team_defense`](#team_defense) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Defensive summary: defensive rating, opponent points by type. |
+| [`team_derived`](#team_derived) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Team metrics computed from several tables (formulas in warehouse/derived.py). |
 | [`team_four_factors`](#team_four_factors) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Dean Oliver's four factors (eFG%, TOV%, OREB%, FT rate), own and opponent. |
 | [`team_game_log`](#team_game_log) | season, game_id, team_id | 2015-16 → 2026-27 (12) | 27102 | One row per team and game: box score of every regular-season game. |
 | [`team_hustle`](#team_hustle) | season, team_id | 2015-16 → 2026-27 (12) | 345 | Hustle stats: contested shots, deflections, screen assists, box-outs. |
@@ -24,6 +26,7 @@ Every table also has `season`, `season_type` and `snapshot_date` (the day the da
 | [`team_scoring`](#team_scoring) | season, team_id | 2015-16 → 2026-27 (12) | 360 | How points are scored: share by shot type and share of assisted/unassisted makes. |
 | [`team_shot_zones`](#team_shot_zones) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Shot attempts and makes by court zone (restricted area, paint, mid-range...). |
 | [`team_shot_zones_opponent`](#team_shot_zones_opponent) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Opponent shot attempts and makes by court zone. |
+| [`team_structure`](#team_structure) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Roster structure per team and season, from per-team player stats (formulas in warehouse/derived.py). Context, not playing style (decision #19). |
 | [`tracking_catch_shoot`](#tracking_catch_shoot) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Catch-and-shoot attempts and efficiency. |
 | [`tracking_defense`](#tracking_defense) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Rim protection and defended shots. |
 | [`tracking_drives`](#tracking_drives) | season, team_id | 2015-16 → 2026-27 (12) | 360 | Drives to the basket and what they produce. |
@@ -180,6 +183,55 @@ Traditional box score totals per player (team = last team of the season).
 | `fp_high_score` | DOUBLE | 91% | 0 | 5591 |
 | `team_count` | BIGINT | 100% | 1 | 4 |
 
+## player_team_base
+
+Box score totals per player **and team**: a player traded mid-season has one row per team he played for (player_base credits his whole season to his last team).
+
+| Column | Type | Filled | Min | Max |
+|---|---|---|---|---|
+| `season` | VARCHAR | 100% |  |  |
+| `season_type` | VARCHAR | 100% |  |  |
+| `snapshot_date` | TIMESTAMP_S | 100% |  |  |
+| `team_id` | BIGINT | 100% | 1610612737 | 1610612766 |
+| `player_id` | BIGINT | 100% | 708 | 1643813 |
+| `player_name` | VARCHAR | 100% |  |  |
+| `nickname` | VARCHAR | 100% |  |  |
+| `player_current_team_id` | BIGINT | 100% | 1610612737 | 1610612766 |
+| `player_current_team_abbreviation` | VARCHAR | 100% |  |  |
+| `age` | DOUBLE | 100% | 19 | 43 |
+| `gp` | BIGINT | 100% | 1 | 82 |
+| `w` | BIGINT | 100% | 0 | 73 |
+| `l` | BIGINT | 100% | 0 | 71 |
+| `w_pct` | DOUBLE | 100% | 0 | 1 |
+| `min` | DOUBLE | 100% | 0.5167 | 3125 |
+| `fgm` | BIGINT | 100% | 0 | 860 |
+| `fga` | BIGINT | 100% | 0 | 1941 |
+| `fg_pct` | DOUBLE | 100% | 0 | 1 |
+| `fg3m` | BIGINT | 100% | 0 | 402 |
+| `fg3a` | BIGINT | 100% | 0 | 1028 |
+| `fg3_pct` | DOUBLE | 100% | 0 | 1 |
+| `ftm` | BIGINT | 100% | 0 | 754 |
+| `fta` | BIGINT | 100% | 0 | 881 |
+| `ft_pct` | DOUBLE | 100% | 0 | 1 |
+| `oreb` | BIGINT | 100% | 0 | 423 |
+| `dreb` | BIGINT | 100% | 0 | 848 |
+| `reb` | BIGINT | 100% | 0 | 1247 |
+| `ast` | BIGINT | 100% | 0 | 907 |
+| `tov` | BIGINT | 100% | 0 | 464 |
+| `stl` | BIGINT | 100% | 0 | 229 |
+| `blk` | BIGINT | 100% | 0 | 269 |
+| `blka` | BIGINT | 100% | 0 | 131 |
+| `pf` | BIGINT | 100% | 0 | 292 |
+| `pfd` | BIGINT | 100% | 0 | 604 |
+| `pts` | BIGINT | 100% | 0 | 2818 |
+| `plus_minus` | BIGINT | 100% | -798 | 1072 |
+| `nba_fantasy_pts` | DOUBLE | 100% | -2.3 | 4906 |
+| `dd2` | BIGINT | 100% | 0 | 77 |
+| `td3` | BIGINT | 100% | 0 | 42 |
+| `wnba_fantasy_pts` | DOUBLE | 100% | 0 | 4788 |
+| `fp_high_score` | DOUBLE | 100% | 0 | 5591 |
+| `team_count` | BIGINT | 100% | 1 | 1 |
+
 ## team_advanced
 
 Advanced team ratings: offensive/defensive/net rating, pace, possessions, AST%, REB%.
@@ -280,6 +332,26 @@ Defensive summary: defensive rating, opponent points by type.
 | `opp_pts_2nd_chance` | DOUBLE | 100% | 229 | 1485 |
 | `opp_pts_fb` | DOUBLE | 100% | 242 | 1594 |
 | `opp_pts_paint` | DOUBLE | 100% | 852 | 4792 |
+
+## team_derived
+
+Team metrics computed from several tables (formulas in warehouse/derived.py).
+
+| Column | Type | Filled | Min | Max |
+|---|---|---|---|---|
+| `season` | VARCHAR | 100% |  |  |
+| `season_type` | VARCHAR | 100% |  |  |
+| `snapshot_date` | TIMESTAMP_S | 100% |  |  |
+| `team_id` | BIGINT | 100% | 1610612737 | 1610612766 |
+| `three_point_rate` | DOUBLE | 100% | 0.1895 | 0.5358 |
+| `rim_rate` | DOUBLE | 100% | 0.187 | 0.4012 |
+| `midrange_rate` | DOUBLE | 100% | 0.0449 | 0.3307 |
+| `pull_up_share` | DOUBLE | 100% | 0.134 | 0.3789 |
+| `halfcourt_efficiency` | DOUBLE | 100% | 97.02 | 123.1 |
+| `opp_three_point_rate` | DOUBLE | 100% | 0.2432 | 0.4852 |
+| `opp_rim_rate` | DOUBLE | 100% | 0.191 | 0.3796 |
+| `opp_midrange_rate` | DOUBLE | 100% | 0.0664 | 0.2804 |
+| `halfcourt_defensive_rating` | DOUBLE | 100% | 97.07 | 122.1 |
 
 ## team_four_factors
 
@@ -541,6 +613,24 @@ Opponent shot attempts and makes by court zone.
 | `corner_3_opp_fgm` | DOUBLE | 100% | 48 | 383 |
 | `corner_3_opp_fga` | DOUBLE | 100% | 168 | 995 |
 | `corner_3_opp_fg_pct` | DOUBLE | 100% | 0.257 | 0.458 |
+
+## team_structure
+
+Roster structure per team and season, from per-team player stats (formulas in warehouse/derived.py). Context, not playing style (decision #19).
+
+| Column | Type | Filled | Min | Max |
+|---|---|---|---|---|
+| `season` | VARCHAR | 100% |  |  |
+| `season_type` | VARCHAR | 100% |  |  |
+| `snapshot_date` | TIMESTAMP_S | 100% |  |  |
+| `team_id` | BIGINT | 100% | 1610612737 | 1610612766 |
+| `usage_concentration` | DOUBLE | 100% | 0.05556 | 0.1455 |
+| `top2_shot_share` | DOUBLE | 100% | 0.1694 | 0.4406 |
+| `top_player_play_share` | DOUBLE | 100% | 0.08969 | 0.2956 |
+| `rotation_depth` | DOUBLE | 100% | 9.001 | 18.89 |
+| `bench_minutes_share` | DOUBLE | 100% | 0.3231 | 0.6296 |
+| `minutes_weighted_age` | DOUBLE | 100% | 22.67 | 31.02 |
+| `continuity` | DOUBLE | 100% | 0 | 0.9888 |
 
 ## tracking_catch_shoot
 

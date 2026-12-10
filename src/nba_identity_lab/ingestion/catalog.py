@@ -21,14 +21,18 @@ from nba_api.stats.endpoints import (
     synergyplaytypes,
 )
 
-Grain = Literal["team", "team_play_type", "player", "team_game"]
+Grain = Literal["team", "team_play_type", "player", "player_team", "team_game"]
 
 GRAIN_KEYS: dict[Grain, tuple[str, ...]] = {
     "team": ("season", "team_id"),
     "team_play_type": ("season", "team_id", "play_type", "type_grouping"),
     "player": ("season", "player_id"),
+    "player_team": ("season", "team_id", "player_id"),
     "team_game": ("season", "game_id", "team_id"),
 }
+
+# The 30 franchises' ids are stable and consecutive (Atlanta 1610612737 ... Washington 1610612766).
+TEAM_IDS = tuple(str(team_id) for team_id in range(1610612737, 1610612767))
 
 
 @dataclass(frozen=True)
@@ -45,6 +49,8 @@ class DatasetSpec:
     endpoint: Any
     params: Mapping[str, str]
     variants: tuple[Mapping[str, str], ...] = field(default=({},))
+    # Request parameter whose value is the row's team (see player_team_base). None: use TEAM_ID.
+    team_from_variant: str | None = None
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -193,6 +199,20 @@ CATALOG: tuple[DatasetSpec, ...] = (
         grain="player",
         endpoint=leaguedashplayerstats.LeagueDashPlayerStats,
         params={"measure_type_detailed_defense": "Advanced", "per_mode_detailed": "Totals"},
+    ),
+    DatasetSpec(
+        name="player_team_base",
+        description=(
+            "Box score totals per player **and team**: a player traded mid-season has one row per "
+            "team he played for (player_base credits his whole season to his last team)."
+        ),
+        grain="player_team",
+        endpoint=leaguedashplayerstats.LeagueDashPlayerStats,
+        params={"measure_type_detailed_defense": "Base", "per_mode_detailed": "Totals"},
+        variants=tuple({"team_id_nullable": team_id} for team_id in TEAM_IDS),
+        # NBA.com fills TEAM_ID with the player's *current* team even when the stats are filtered
+        # on another team: the team requested is the one the row belongs to.
+        team_from_variant="team_id_nullable",
     ),
     # --- Games ---
     DatasetSpec(
