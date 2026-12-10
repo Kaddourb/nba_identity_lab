@@ -52,9 +52,21 @@ def metric_sql(con: duckdb.DuckDBPyConnection, name: str, metric: Metric) -> tup
 
 
 def extract_metrics(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.DataFrame:
-    """Long table: season, team_id, metric, value. Unreliable seasons are left out."""
+    """Long table: season, team_id, metric, value.
+
+    Unreliable seasons are left out; metrics whose source table is absent have no rows (their
+    scores are then left empty, decision #21).
+    """
+    tables = {
+        row[0]
+        for row in con.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'staging'"
+        ).fetchall()
+    }
     frames = []
     for name, metric in methodology.metrics.items():
+        if metric.source.table not in tables:
+            continue  # e.g. no play types in historical "as of N games" snapshots
         sql, params = metric_sql(con, name, metric)
         frames.append(con.execute(sql, params).fetchdf())
     values = pd.concat(frames, ignore_index=True)[VALUE_COLUMNS]

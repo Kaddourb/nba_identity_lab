@@ -201,7 +201,7 @@ metrics:
     label: Mid-range rate
     description: Share of field-goal attempts taken from mid-range.
     kind: style
-    sign: -1  # the shot profile axis favours the efficient zones (three and rim)
+    sign: 1  # evidence only since decision #22
     source: {table: team_derived, column: midrange_rate}
 
   pull_up_share:
@@ -447,13 +447,19 @@ dimensions:
     # Shot shares compete for the same attempts: a three-point team is not "more offensive" than a
     # rim team, it is different. So the style has two facets, never merged (decision #16).
     facets:
-      shot_profile:
-        label: Shot profile
-        description: High = favours the efficient zones (three and rim) over mid-range.
+      # Shooting from three and attacking the rim are two different strategies (r = -0.18): a
+      # single "efficient zones" facet gave a three-point team with few rim attempts (Boston
+      # 2025-26) a misleadingly average score. Two facets since decision #22.
+      three_point_volume:
+        label: Three-point volume
+        description: High = takes a large share of its shots from three.
         metrics:
           three_point_rate: 1
+      rim_pressure:
+        label: Rim pressure
+        description: High = takes a large share of its shots at the rim.
+        metrics:
           rim_rate: 1
-          midrange_rate: 1
       shot_creation:
         label: Shot creation
         description: High = creates in one-on-one (isolation, pull-ups); low = through the system.
@@ -463,6 +469,7 @@ dimensions:
     performance:
       halfcourt_efficiency: 1
     evidence:
+      - midrange_rate            # the complement of the two shot facets
       - offensive_rating         # r = 0.97 with half-court efficiency; the number everyone knows
       - effective_fg_pct         # r = 0.82 with offensive rating
       - paint_points_share       # counts points, so depends on shooting; r = 0.65 with rim rate
@@ -514,3 +521,122 @@ dimensions:
       - top_player_play_share  # the star's own load (r = 0.81 with usage concentration)
       - rotation_depth         # r = -0.86 with usage concentration; unstable (0.25)
       - bench_minutes_share    # r = 0.95 with rotation depth
+
+# ---------------------------------------------------------------------------------------------
+# Archetypes (decisions #23, #24). Explicit rules on percentiles within the season, applied in
+# order: the first rule whose conditions all hold gives the archetype, else the fallback.
+# Archetypes read STYLE only (scores or style metrics): never performance, never context.
+# ---------------------------------------------------------------------------------------------
+archetypes:
+  offensive:
+    label: Offensive archetype
+    fallback: Balanced
+    rules:
+      # How the team creates comes first: it is the most structuring trait of an offense
+      # (ball movement and one-on-one creation are opposed, r = -0.63).
+      - name: Heliocentric
+        description: One-on-one creation drives the offense; the ball sticks.
+        all:
+          - {score: offensive_identity.shot_creation, min: 65}
+          - {score: ball_movement.style, max: 40}
+      - name: Motion Offense
+        description: The ball moves; shots come from the system, not from one-on-one.
+        all:
+          - {score: ball_movement.style, min: 65}
+          - {score: offensive_identity.shot_creation, max: 40}
+      - name: Pace & Space
+        description: Plays fast and lives behind the arc.
+        all:
+          - {score: pace_transition.style, min: 65}
+          - {score: offensive_identity.three_point_volume, min: 65}
+      - name: Three-Point Barrage
+        description: Takes one of the league's largest shares of shots from three.
+        all:
+          - {score: offensive_identity.three_point_volume, min: 80}
+      - name: Rim Attackers
+        description: Takes one of the league's largest shares of shots at the rim.
+        all:
+          - {score: offensive_identity.rim_pressure, min: 75}
+      - name: Mid-Range Maestros
+        description: Takes one of the league's largest shares of shots from mid-range.
+        all:
+          - {metric: midrange_rate, min: 80}
+
+  defensive:
+    label: Defensive archetype
+    fallback: Balanced
+    rules:
+      - name: Swarming Paint
+        description: Protects the paint and takes risks to force turnovers.
+        all:
+          - {score: defensive_identity.shot_profile_allowed, min: 60}
+          - {score: defensive_identity.pressure, min: 60}
+      - name: Drop & Contain
+        description: Protects the paint and stays disciplined.
+        all:
+          - {score: defensive_identity.shot_profile_allowed, min: 60}
+          - {score: defensive_identity.pressure, max: 40}
+      - name: Perimeter Havoc
+        description: Runs shooters off the line and takes risks to force turnovers.
+        all:
+          - {score: defensive_identity.shot_profile_allowed, max: 40}
+          - {score: defensive_identity.pressure, min: 60}
+      - name: Stay-Home Perimeter
+        description: Runs shooters off the line and stays disciplined.
+        all:
+          - {score: defensive_identity.shot_profile_allowed, max: 40}
+          - {score: defensive_identity.pressure, max: 40}
+
+# ---------------------------------------------------------------------------------------------
+# Badges (decisions #23, #24): a badge when a score is at either extreme of its season.
+# Style badges are neutral (a style is neither good nor bad); strengths and weaknesses come from
+# performance; context badges are labelled as context.
+# ---------------------------------------------------------------------------------------------
+badges:
+  style:
+    label: Style
+    kind: style
+    high_threshold: 85
+    low_threshold: 15
+    items:
+      - {score: pace_transition.style, high: Track Meet, low: Half-Court Grinders}
+      - {score: ball_movement.style, high: Pass-Happy, low: Ball-Dominant}
+      - {score: physicality_rebounding.style, high: Bruisers, low: Finesse}
+      - {score: offensive_identity.three_point_volume, high: Arc Addicts, low: Arc-Averse}
+      - {score: offensive_identity.rim_pressure, high: Rim Hunters, low: Perimeter-Oriented}
+      - {score: offensive_identity.shot_creation, high: Iso-Heavy, low: System-Built}
+      - {score: defensive_identity.shot_profile_allowed, high: Paint Protectors, low: Perimeter Chasers}
+      - {score: defensive_identity.pressure, high: Havoc, low: Disciplined}
+
+  strengths_weaknesses:
+    label: Strengths and weaknesses
+    kind: performance
+    high_threshold: 80
+    low_threshold: 20
+    items:
+      - {score: pace_transition.performance, high: Elite Transition Offense, low: Struggling Transition Offense}
+      - {score: ball_movement.performance, high: Elite Passing Efficiency, low: Struggling Passing Efficiency}
+      - {score: physicality_rebounding.performance, high: Elite Defensive Rebounding, low: Struggling Defensive Rebounding}
+      - {score: offensive_identity.performance, high: Elite Half-Court Offense, low: Struggling Half-Court Offense}
+      - {score: defensive_identity.performance, high: Elite Defense, low: Struggling Defense}
+
+  context:
+    label: Roster context
+    kind: context
+    high_threshold: 85
+    low_threshold: 15
+    items:
+      - {score: team_structure.usage_concentration, high: Star-Driven, low: Egalitarian}
+      - {score: team_structure.minutes_weighted_age, high: Veteran Core, low: Young Roster}
+      - {score: team_structure.continuity, high: Stable Core, low: Reshuffled}
+
+# ---------------------------------------------------------------------------------------------
+# Confidence (decisions #25, #26). Reliability r = correlation, over 2016-17 to 2025-26, between
+# a score after N games and at season end, read on the curve at the team's games played.
+# Scores are never shrunk toward the mean: every team has played about as many games, so a
+# shrinkage would not change any percentile, archetype or badge. Confidence is displayed instead.
+# Archetypes and badges resting on a low-confidence score are marked "provisional".
+# ---------------------------------------------------------------------------------------------
+confidence:
+  high: 0.85
+  medium: 0.70

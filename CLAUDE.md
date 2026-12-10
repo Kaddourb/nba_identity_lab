@@ -54,12 +54,14 @@ uv run ruff check .      # lint
 uv run ruff format .     # format
 
 uv run nba-identity-lab ingest       # download missing/stale data (current season: once a day)
+uv run nba-identity-lab ingest-cutoffs  # past seasons as of 10/20/30/41 games (reliability)
 uv run nba-identity-lab build        # rebuild data/warehouse.duckdb + team profiles (marts)
 uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 ```
 
-A full ingestion (12 seasons, ~900 requests) takes about 40 minutes: run it in the background.
+A full ingestion (12 seasons, ~900 requests) takes about 40 minutes and `ingest-cutoffs` (~1,760
+requests) about an hour: run them in the background. `build` takes ~5 minutes with cutoff data.
 
 ## Exploring the data
 

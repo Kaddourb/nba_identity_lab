@@ -12,6 +12,7 @@ Commands, usually run in this order:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from datetime import date
@@ -19,13 +20,33 @@ from datetime import date
 import duckdb
 
 from nba_identity_lab import __version__
+from nba_identity_lab.engine.marts import write_confidence, write_frame
+from nba_identity_lab.engine.reliability import (
+    NOISE_CHECK_COMMENT,
+    RELIABILITY_COMMENT,
+    noise_inflation,
+    reliability_curves,
+    validate_noise_model,
+)
 from nba_identity_lab.ingestion.catalog import CATALOG, CATALOG_BY_NAME
 from nba_identity_lab.ingestion.client import NbaStatsClient
+from nba_identity_lab.ingestion.cutoffs import (
+    CUTOFF_GAMES,
+    cutoff_dates,
+    cutoff_dir,
+    datasets_for_cutoffs,
+    date_param,
+)
 from nba_identity_lab.ingestion.raw_store import RawStore
 from nba_identity_lab.ingestion.runner import ingest
-from nba_identity_lab.methodology import load_methodology
+from nba_identity_lab.methodology import Methodology, load_methodology
 from nba_identity_lab.seasons import current_season, season_range
-from nba_identity_lab.settings import Paths, find_project_root, load_pipeline_config
+from nba_identity_lab.settings import (
+    Paths,
+    PipelineConfig,
+    find_project_root,
+    load_pipeline_config,
+)
 from nba_identity_lab.warehouse.build import build_warehouse
 from nba_identity_lab.warehouse.checks import run_checks
 from nba_identity_lab.warehouse.dictionary import generate_dictionary
@@ -44,10 +65,80 @@ def _parser() -> argparse.ArgumentParser:
     )
     p_ingest.add_argument("--refresh", action="store_true", help="re-download existing data")
 
+    sub.add_parser(
+        "ingest-cutoffs",
+        help="download past seasons' stats as of 10, 20, 30 and 41 games (for reliability)",
+    )
     sub.add_parser("build", help="rebuild the warehouse and compute the team profiles")
     sub.add_parser("check", help="run data-quality checks")
     sub.add_parser("dictionary", help="regenerate docs/DATA_DICTIONARY.md")
     return parser
+
+
+def _ingest_cutoffs(paths: Paths, config: PipelineConfig, today: date, current: str) -> int:
+    """Download every completed season as of each cutoff; dates are saved for reproducibility."""
+    client = NbaStatsClient(
+        delay=config.request_delay_seconds,
+        timeout=config.timeout_seconds,
+        max_retries=config.max_retries,
+    )
+    datasets = datasets_for_cutoffs(load_methodology(paths.methodology))
+    failed = 0
+    with duckdb.connect(str(paths.warehouse), read_only=True) as con:
+        dates = {games: cutoff_dates(con, games) for games in CUTOFF_GAMES}
+    for games, per_season in dates.items():
+        folder = cutoff_dir(paths.data_dir, games)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "dates.json").write_text(
+            json.dumps({s: d.isoformat() for s, d in per_season.items()}, indent=2),
+            encoding="utf-8",
+        )
+        store = RawStore(folder / "raw", config.season_type)
+        for season, day in per_season.items():
+            print(f"== {games} games, {season}: stats up to {day.isoformat()}")
+            report = ingest(
+                [season],
+                store,
+                client,
+                today=today,
+                current=current,
+                datasets=datasets,
+                extra_params=date_param(day),
+            )
+            failed += len(report.failed)
+            for label, error in report.failed:
+                print(f"  FAILED {label}: {error}")
+    print(f"\nDone, {failed} failed requests.")
+    return 1 if failed else 0
+
+
+def _build_reliability(paths: Paths, config: PipelineConfig, methodology: Methodology) -> None:
+    """Build one small warehouse per cutoff, then write the reliability curves into the main one."""
+    cutoffs = {}
+    for games in CUTOFF_GAMES:
+        raw = cutoff_dir(paths.data_dir, games) / "raw"
+        if raw.is_dir():
+            db = cutoff_dir(paths.data_dir, games).with_suffix(".duckdb")
+            build_warehouse(RawStore(raw, config.season_type), db, methodology)
+            cutoffs[games] = db
+    if not cutoffs:
+        print("No cutoff data: run `nba-identity-lab ingest-cutoffs` for reliability curves.")
+        return
+    connections = {g: duckdb.connect(str(db), read_only=True) for g, db in cutoffs.items()}
+    try:
+        with duckdb.connect(str(paths.warehouse)) as final:
+            validation = validate_noise_model(final, connections)
+            inflation = noise_inflation(validation)
+            validation["noise_inflation"] = validation["games"].map(inflation)
+            curves = reliability_curves(final, connections, methodology, inflation=inflation)
+            write_frame(final, "reliability", curves, RELIABILITY_COMMENT)
+            write_frame(final, "noise_model_check", validation, NOISE_CHECK_COMMENT)
+            if methodology.confidence is not None:
+                write_confidence(final, curves, methodology, current_season())
+    finally:
+        for con in connections.values():
+            con.close()
+    print(f"  marts.reliability: {len(curves)} rows (cutoffs: {sorted(cutoffs)} games)")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -87,12 +178,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  FAILED {label}: {error}")
         return 1 if report.failed else 0
 
+    if args.command == "ingest-cutoffs":
+        return _ingest_cutoffs(paths, config, today, current)
+
     if args.command == "build":
-        build = build_warehouse(store, paths.warehouse, load_methodology(paths.methodology))
+        methodology = load_methodology(paths.methodology)
+        build = build_warehouse(store, paths.warehouse, methodology)
         for table, rows in build.tables.items():
             print(f"  {table if '.' in table else 'staging.' + table}: {rows} rows")
         if build.missing:
             print(f"No data yet for: {', '.join(build.missing)}")
+        _build_reliability(paths, config, methodology)
         print(f"Warehouse written to {paths.warehouse}")
         return 0
 

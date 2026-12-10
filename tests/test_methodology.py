@@ -58,7 +58,7 @@ def test_a_metric_cannot_be_scored_and_evidence(raw) -> None:
 def test_facets_are_scored_separately(raw) -> None:
     offense = load_methodology(CONFIG).dimensions["offensive_identity"]
     scores = offense.style_scores()
-    assert set(scores) == {"shot_profile", "shot_creation"}
+    assert set(scores) == {"three_point_volume", "rim_pressure", "shot_creation"}
     assert scores["shot_creation"] == pytest.approx(
         {"isolation_frequency": 0.5, "pull_up_share": 0.5}
     )

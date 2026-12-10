@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from importlib.metadata import version
@@ -46,6 +46,7 @@ def ingest(
     current: str,
     datasets: Iterable[DatasetSpec] = CATALOG,
     refresh: bool = False,
+    extra_params: Mapping[str, str] | None = None,
     log: Callable[[str], None] = print,
 ) -> IngestReport:
     report = IngestReport()
@@ -67,6 +68,7 @@ def ingest(
             "season_type_all_star": store.season_type,
             **spec.params,
             **variant,
+            **(extra_params or {}),
         }
         try:
             response = client.fetch(spec.endpoint, params)
