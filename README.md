@@ -2,7 +2,7 @@
 
 > Turning NBA team statistics into explainable play-style identities.
 
-**Status:** 🚧 Phase 0 (foundations). No data or analysis yet.
+**Status:** 🚧 Phase 1 (data). The data pipeline is in place; no analysis yet.
 
 ## What it is
 
@@ -43,8 +43,8 @@ so the project keeps two things apart:
 
 | Phase | Content | Status |
 |---|---|---|
-| 0 | Foundations: project skeleton, tooling, CI, documentation | 🚧 In progress |
-| 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | ⏳ |
+| 0 | Foundations: project skeleton, tooling, CI, documentation | ✅ |
+| 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | 🚧 In progress |
 | 2 | Methodology: metric catalog, normalization, archetype rules | ⏳ |
 | 3 | Engine: scores, archetypes, badges, confidence | ⏳ |
 | 4 | App: Streamlit MVP (Current Identity, 2025-26 & 2026-27) | ⏳ |
@@ -60,7 +60,11 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync               # create the environment and install dependencies
 uv run pytest         # run the tests
 uv run ruff check .   # lint
-uv run nba-identity-lab
+
+uv run nba-identity-lab ingest       # download 2015-16 → current season (~20 min the first time)
+uv run nba-identity-lab build        # build the DuckDB warehouse
+uv run nba-identity-lab check        # data-quality checks
+uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 ```
 
 ## Data
@@ -68,6 +72,9 @@ uv run nba-identity-lab
 Statistics come from NBA.com through the community library
 [`nba_api`](https://github.com/swar/nba_api). Raw NBA data is **not** redistributed in this repository.
 It is downloaded locally into `data/`, which is ignored by Git.
+
+Seasons 2015-16 to the current one, regular season only. See
+[docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) for every table and column.
 
 ## License
 
