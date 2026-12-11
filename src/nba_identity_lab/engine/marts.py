@@ -6,6 +6,8 @@
   evidence metrics. Joined with the two tables above, it answers "why this score?".
 * ``marts.archetypes`` and ``marts.badges``: labels from the methodology's explicit rules, each
   with the percentiles and thresholds that triggered it.
+* ``marts.card_ratings`` and ``marts.card_stats``: the team page's cards (decision #27), each
+  rating traceable to its stats, their weights and z-scores.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 import duckdb
 import pandas as pd
 
+from nba_identity_lab.engine.cards import card_ratings, card_stats
 from nba_identity_lab.engine.confidence import mark_provisional, score_confidence
 from nba_identity_lab.engine.extract import extract_metrics
 from nba_identity_lab.engine.labels import assign_archetypes, assign_badges, percentiles
@@ -29,6 +32,8 @@ MART_DESCRIPTIONS = {
     "score_components": "Which metric enters which score (weight, sign), plus evidence metrics.",
     "archetypes": "Offensive and defensive archetype per team-season, with the rule and evidence.",
     "badges": "Style, strength/weakness and context badges per team-season, with percentiles.",
+    "card_ratings": "Team-page card ratings per team-season (1-99), tier and rank in the season.",
+    "card_stats": "Each card's stats per team-season: weight, direction, z-score, shown number.",
 }
 
 
@@ -54,6 +59,8 @@ def build_marts(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> dic
     wide = percentiles(scores, values)
     archetypes = assign_archetypes(wide, methodology)
     badges = assign_badges(wide, methodology)
+    stats = card_stats(values, methodology)
+    ratings = card_ratings(stats, methodology)
     counts = {}
     for table, frame in (
         ("metric_values", values),
@@ -61,6 +68,8 @@ def build_marts(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> dic
         ("score_components", parts),
         ("archetypes", archetypes),
         ("badges", badges),
+        ("card_ratings", ratings),
+        ("card_stats", stats),
     ):
         counts[f"marts.{table}"] = write_frame(con, table, frame, MART_DESCRIPTIONS[table])
     return counts
