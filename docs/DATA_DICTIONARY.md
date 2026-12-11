@@ -1,6 +1,6 @@
 # Data dictionary
 
-Generated automatically on 2026-12-10 by `nba-identity-lab dictionary`. Do not edit by hand.
+Generated automatically on 2026-12-11 by `nba-identity-lab dictionary`. Do not edit by hand.
 
 Source: stats.nba.com via `nba_api`, regular season, season **totals** (units such as per 100 possessions are applied later by the engine).
 Every table also has `season`, `season_type` and `snapshot_date` (the day the data was downloaded).
@@ -352,6 +352,10 @@ Team metrics computed from several tables (formulas in warehouse/derived.py).
 | `opp_rim_rate` | DOUBLE | 100% | 0.191 | 0.3796 |
 | `opp_midrange_rate` | DOUBLE | 100% | 0.0664 | 0.2804 |
 | `halfcourt_defensive_rating` | DOUBLE | 100% | 97.07 | 122.1 |
+| `two_point_pct` | DOUBLE | 100% | 0.4536 | 0.5954 |
+| `free_throw_points_per_fga` | DOUBLE | 100% | 0.1427 | 0.2799 |
+| `opp_two_point_pct` | DOUBLE | 100% | 0.4568 | 0.5935 |
+| `opp_free_throw_points_per_fga` | DOUBLE | 100% | 0.1453 | 0.2847 |
 
 ## team_four_factors
 

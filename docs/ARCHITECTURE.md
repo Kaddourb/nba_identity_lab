@@ -118,3 +118,4 @@ connection open, which would lock the file and block `build`.
 | Tracking `min` is player-minutes | ~19,700 per season (5 players x ~3,950) | Divide by 5 before comparing with team minutes |
 | Shortened seasons | 2019-20 (COVID suspension, 63-75 games) and 2020-21 (72 games) | Rates are comparable; totals are not. Relevant for calibration and Career mode |
 | `*_pct` columns that are not 0-1 shares | eFG% / TS% reach 1.5 on tiny player samples; `paint_touch_pts_pct` is points per touch; some TOV% are on 0-100 | Documented exceptions in `warehouse/checks.py`; small player samples need a minimum-minutes filter |
+| **Box-outs are 0 before 2017-18** | Every team has 0 box-outs in 2016-17 (hustle) | A within-season z-score is undefined for those seasons: box-out metrics are excluded from 2016-17 fits; box-outs are not used in card ratings |

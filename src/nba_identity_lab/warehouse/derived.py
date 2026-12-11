@@ -46,7 +46,12 @@ SELECT
     1.0 * oz.restricted_area_opp_fga / o.opp_fga AS opp_rim_rate,
     1.0 * oz.mid_range_opp_fga / o.opp_fga AS opp_midrange_rate,
     -- Half-court defense: points allowed per 100 possessions outside opponents' transition.
-    {halfcourt_defensive_rating} AS halfcourt_defensive_rating
+    {halfcourt_defensive_rating} AS halfcourt_defensive_rating,
+    -- Shooting splits used by the card ratings (decision #27).
+    1.0 * (b.fgm - b.fg3m) / (b.fga - b.fg3a) AS two_point_pct,
+    1.0 * b.ftm / b.fga AS free_throw_points_per_fga,
+    1.0 * (o.opp_fgm - o.opp_fg3m) / (o.opp_fga - o.opp_fg3a) AS opp_two_point_pct,
+    1.0 * o.opp_ftm / o.opp_fga AS opp_free_throw_points_per_fga
 FROM staging.team_advanced a
 JOIN staging.team_base b USING (season, team_id)
 JOIN staging.team_shot_zones z USING (season, team_id)

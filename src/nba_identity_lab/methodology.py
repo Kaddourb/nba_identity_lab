@@ -235,6 +235,62 @@ class Confidence(_Strict):
         return "medium" if r >= self.medium else "low"
 
 
+class CardStat(_Strict):
+    metric: str
+    code: str = Field(min_length=2, max_length=3)
+    direction: Literal[1, -1] = 1
+    weight: float | None = Field(default=None, gt=0)
+
+
+class Card(_Strict):
+    """A team-page card (decision #27). Rated when every stat has a weight (estimated against
+    ``target``); a context card has no weights and no target, and shows percentiles."""
+
+    label: str
+    target: str | None = None
+    stats: list[CardStat] = Field(min_length=1)
+
+    @property
+    def rated(self) -> bool:
+        return self.target is not None
+
+    def weights(self) -> dict[int, float]:
+        """Normalized weight of each stat, by position (a metric may appear on two cards)."""
+        total = sum(s.weight or 0.0 for s in self.stats)
+        return {i: (s.weight or 0.0) / total for i, s in enumerate(self.stats)}
+
+    @model_validator(mode="after")
+    def _shape(self) -> Card:
+        weighted = [s.weight is not None for s in self.stats]
+        if self.rated and not all(weighted):
+            raise ValueError(f"card {self.label!r}: a rated card needs a weight on every stat")
+        if not self.rated and any(weighted):
+            raise ValueError(f"card {self.label!r}: a context card has no weights")
+        return self
+
+
+class Tiers(_Strict):
+    gold: float
+    silver: float
+
+
+class Cards(_Strict):
+    center: float
+    spread: float = Field(gt=0)
+    min_weight: float = Field(ge=0, lt=1)
+    tiers: Tiers
+    items: dict[str, Card]
+
+    def rating(self, z: float) -> int:
+        """Rating on the card scale, bounded to [1, 99]."""
+        return int(max(1, min(99, round(self.center + self.spread * z))))
+
+    def tier(self, rating: int) -> str:
+        if rating >= self.tiers.gold:
+            return "gold"
+        return "silver" if rating >= self.tiers.silver else "bronze"
+
+
 class Methodology(_Strict):
     version: int
     normalization: Normalization
@@ -243,6 +299,7 @@ class Methodology(_Strict):
     archetypes: dict[str, ArchetypeFamily] = Field(default_factory=dict)
     badges: dict[str, BadgeFamily] = Field(default_factory=dict)
     confidence: Confidence | None = None
+    cards: Cards | None = None
 
     def score_kinds(self) -> dict[str, Kind]:
         """Every score id ``<dimension>.<score>`` with its kind."""
@@ -280,7 +337,31 @@ class Methodology(_Strict):
                 if metric in dim.scored_metrics():
                     raise ValueError(f"{name}: {metric!r} is both scored and evidence")
         self._check_labels()
+        self._check_cards()
         return self
+
+    def _check_cards(self) -> None:
+        if self.cards is None:
+            return
+        for name, card in self.cards.items.items():
+            for stat in card.stats:
+                if stat.metric not in self.metrics:
+                    raise ValueError(f"card {name}: unknown metric {stat.metric!r}")
+                is_context = self.metrics[stat.metric].kind == "context"
+                if card.rated == is_context:
+                    # A rating never rests on roster context, a context card shows context only.
+                    raise ValueError(
+                        f"card {name}: {stat.metric!r} is {self.metrics[stat.metric].kind}, "
+                        f"the card is {'rated' if card.rated else 'context'}"
+                    )
+            if card.rated:
+                low = [
+                    s.metric
+                    for i, s in enumerate(card.stats)
+                    if card.weights()[i] < self.cards.min_weight
+                ]
+                if low:
+                    raise ValueError(f"card {name}: weights under min_weight for {low}")
 
     def _check_labels(self) -> None:
         kinds = self.score_kinds()

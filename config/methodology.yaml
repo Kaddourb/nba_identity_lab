@@ -397,6 +397,77 @@ metrics:
     sign: 1
     source: {table: team_structure, column: bench_minutes_share}
 
+  # Metrics used by the card ratings only (decision #27): shown on the cards, not scored.
+  steals:
+    label: Steals
+    description: Steals per 100 possessions.
+    kind: style
+    sign: 1
+    source: {table: team_base, column: stl, per: 100_possessions}
+
+  secondary_assists:
+    label: Secondary assists
+    description: Passes leading to an assist ("hockey assists"), per 100 possessions (tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_passing, column: secondary_ast, per: 100_possessions}
+
+  contested_offensive_rebounds:
+    label: Contested offensive rebounds
+    description: Offensive rebounds grabbed with an opponent nearby, per 100 possessions (tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_rebounding, column: oreb_contest, per: 100_possessions}
+
+  two_point_pct:
+    label: Two-point %
+    description: Share of two-point attempts made.
+    kind: performance
+    sign: 1
+    source: {table: team_derived, column: two_point_pct}
+
+  three_point_pct:
+    label: Three-point %
+    description: Share of three-point attempts made.
+    kind: performance
+    sign: 1
+    source: {table: team_base, column: fg3_pct}
+
+  free_throw_pct:
+    label: Free-throw %
+    description: Share of free throws made.
+    kind: performance
+    sign: 1
+    source: {table: team_base, column: ft_pct}
+
+  free_throw_points_per_fga:
+    label: Free-throw points per shot
+    description: Free throws made per field-goal attempt (a four-factors measure).
+    kind: performance
+    sign: 1
+    source: {table: team_derived, column: free_throw_points_per_fga}
+
+  opp_two_point_pct:
+    label: Opponent two-point %
+    description: Share of opponents' two-point attempts made.
+    kind: performance
+    sign: -1  # lower is better
+    source: {table: team_derived, column: opp_two_point_pct}
+
+  opp_three_point_pct:
+    label: Opponent three-point %
+    description: Share of opponents' three-point attempts made.
+    kind: performance
+    sign: -1  # lower is better
+    source: {table: team_opponent, column: opp_fg3_pct}
+
+  opp_free_throw_points_per_fga:
+    label: Opponent free-throw points per shot
+    description: Opponents' free throws made per field-goal attempt.
+    kind: performance
+    sign: -1  # lower is better
+    source: {table: team_derived, column: opp_free_throw_points_per_fga}
+
 dimensions:
   pace_transition:
     label: Pace & Transition
@@ -640,3 +711,73 @@ badges:
 confidence:
   high: 0.85
   medium: 0.70
+
+# ---------------------------------------------------------------------------------------------
+# Cards (decision #27): the app's display layer. A rated card's weights come from a
+# non-negative regression of the card's production target on its stats (within-season z-scores,
+# 2016-17 to 2025-26), estimated by scripts/estimate_card_weights.py. Stats under `min_weight`
+# are dropped. `direction` is the card's reading of a stat (1 = more is better for the card).
+# Stat rating and card rating = center + spread x z, bounded to [1, 99]; the card composite is
+# re-standardized within the season first. The context card has no rating: its stats are shown
+# as percentiles, `direction: -1` showing 100 - percentile (Youth instead of age).
+# ---------------------------------------------------------------------------------------------
+cards:
+  center: 60
+  spread: 12
+  min_weight: 0.03
+  tiers: {gold: 75, silver: 65}
+  items:
+    pace_transition:
+      label: Pace & Transition
+      target: Fast-break points per game
+      stats:
+        - {metric: transition_frequency, code: TRN, weight: 0.56}
+        - {metric: transition_ppp, code: TEF, weight: 0.17}
+        - {metric: pace, code: PAC, weight: 0.14}
+        - {metric: steals, code: STL, weight: 0.14}
+    passing:
+      label: Passing
+      target: Assist points created per 100 possessions
+      stats:
+        - {metric: assists_per_pass, code: APP, weight: 0.45}
+        - {metric: passes, code: PAS, weight: 0.40}
+        - {metric: potential_assists, code: POT, weight: 0.11}
+        - {metric: secondary_assists, code: 2ND, weight: 0.04}
+    physicality:
+      label: Physicality & Rebounding
+      target: Net second-chance and free-throw points per 100 possessions
+      stats:
+        - {metric: free_throw_rate, code: FTD, weight: 0.23}
+        - {metric: fouls_allowed_rate, code: FAV, direction: -1, weight: 0.22}
+        - {metric: offensive_rebound_rate, code: ORB, weight: 0.19}
+        - {metric: defensive_rebound_rate, code: DRB, weight: 0.16}
+        - {metric: free_throw_pct, code: FT%, weight: 0.10}
+        - {metric: contested_offensive_rebounds, code: CON, weight: 0.10}
+    offense:
+      label: Offense
+      target: Offensive rating
+      stats:
+        - {metric: two_point_pct, code: 2PT, weight: 0.26}
+        - {metric: offensive_rebound_rate, code: ORB, weight: 0.21}
+        - {metric: turnover_rate, code: SEC, direction: -1, weight: 0.20}
+        - {metric: three_point_pct, code: 3PT, weight: 0.19}
+        - {metric: free_throw_points_per_fga, code: FTP, weight: 0.09}
+        - {metric: three_point_rate, code: 3PA, weight: 0.05}
+    defense:
+      label: Defense
+      target: Defensive rating (lower is better)
+      stats:
+        - {metric: opp_two_point_pct, code: O2P, direction: -1, weight: 0.30}
+        - {metric: forced_turnovers, code: TOV, weight: 0.26}
+        - {metric: opp_three_point_pct, code: O3P, direction: -1, weight: 0.19}
+        - {metric: defensive_rebound_rate, code: DRB, weight: 0.17}
+        - {metric: opp_free_throw_points_per_fga, code: OFT, direction: -1, weight: 0.08}
+    roster:
+      label: Roster
+      stats:
+        - {metric: usage_concentration, code: STR}
+        - {metric: minutes_weighted_age, code: YTH, direction: -1}
+        - {metric: continuity, code: CON}
+        - {metric: top2_shot_share, code: TOP}
+        - {metric: rotation_depth, code: DEP}
+        - {metric: bench_minutes_share, code: BEN}

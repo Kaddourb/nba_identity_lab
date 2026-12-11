@@ -12,7 +12,7 @@ def con() -> duckdb.DuckDBPyConnection:
     con.execute(f"CREATE TABLE staging.team_advanced AS SELECT {key}, 1 AS team_id, 8000 AS poss")
     con.execute(
         f"CREATE TABLE staging.team_base AS SELECT {key}, 1 AS team_id, 80 AS gp, "
-        "8000 AS fga, 3200 AS fg3a, 9000 AS pts"
+        "8000 AS fga, 3200 AS fg3a, 9000 AS pts, 3600 AS fgm, 1200 AS fg3m, 1600 AS ftm"
     )
     con.execute(
         f"CREATE TABLE staging.team_shot_zones AS SELECT {key}, 1 AS team_id, "
@@ -25,7 +25,8 @@ def con() -> duckdb.DuckDBPyConnection:
     )
     con.execute(
         f"CREATE TABLE staging.team_opponent AS SELECT {key}, 1 AS team_id, "
-        "7500 AS opp_fga, 3000 AS opp_fg3a, 8800 AS opp_pts"
+        "7500 AS opp_fga, 3000 AS opp_fg3a, 8800 AS opp_pts, "
+        "3300 AS opp_fgm, 1050 AS opp_fg3m, 1500 AS opp_ftm"
     )
     con.execute(
         f"CREATE TABLE staging.team_shot_zones_opponent AS SELECT {key}, 1 AS team_id, "
@@ -75,3 +76,12 @@ def test_without_play_types_halfcourt_metrics_are_empty(con) -> None:
     ).fetchone()
     assert row[0] == pytest.approx(0.40)
     assert row[1:] == (None, None)
+
+
+def test_shooting_splits_for_cards(con) -> None:
+    build_derived(con, set(REQUIRED_TABLES))
+    row = con.execute(
+        "SELECT two_point_pct, free_throw_points_per_fga, opp_two_point_pct, "
+        "opp_free_throw_points_per_fga FROM staging.team_derived"
+    ).fetchone()
+    assert row == pytest.approx((2400 / 4800, 1600 / 8000, 2250 / 4500, 1500 / 7500))
