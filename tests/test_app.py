@@ -1,0 +1,161 @@
+from pathlib import Path
+
+import pandas as pd
+
+from nba_identity_lab.app.data import team_page
+from nba_identity_lab.export import badge_description, format_value
+from nba_identity_lab.methodology import load_methodology
+
+METHODOLOGY = load_methodology(Path(__file__).parents[1] / "config" / "methodology.yaml")
+KEY = {"season": "2026-27", "team_id": 1}
+
+
+def test_values_are_formatted_by_unit() -> None:
+    assert format_value("three_point_pct", 0.3567) == "35.7%"
+    assert format_value("transition_ppp", 1.137) == "1.14"
+    assert format_value("free_throw_points_per_fga", 0.2) == "0.20"
+    assert format_value("offensive_rating", 118.43) == "118.4"
+    assert format_value("pace", None) == "-"
+
+
+def test_badge_description_names_the_score_and_the_threshold() -> None:
+    assert badge_description(METHODOLOGY, "pace_transition.style", "high", 85) == (
+        "Pace & Transition style (pace, transition frequency) in the top 15% of the league."
+    )
+    assert badge_description(METHODOLOGY, "team_structure.continuity", "low", 15) == (
+        "Continuity in the bottom 15% of the league."
+    )
+
+
+def tables() -> dict[str, pd.DataFrame]:
+    """One synthetic team-season with one card, two badges and both verdict sides."""
+    return {
+        "teams": pd.DataFrame(
+            [
+                {
+                    **KEY,
+                    "abbreviation": "SAS",
+                    "name": "San Antonio",
+                    "gp": 25,
+                    "w": 20,
+                    "l": 5,
+                    "net_rating": 10.94,
+                    "snapshot_date": pd.Timestamp("2026-12-10"),
+                    "offensive_archetype": "Motion Offense",
+                    "defensive_archetype": None,
+                }
+            ]
+        ),
+        "cards": pd.DataFrame(
+            [
+                {
+                    **KEY,
+                    "card": "offense",
+                    "label": "Offense",
+                    "rated": True,
+                    "rating": 73,
+                    "tier": "silver",
+                    "rank": 4,
+                    "target": "Offensive rating",
+                    "position": 3,
+                }
+            ]
+        ),
+        "card_stats": pd.DataFrame(
+            [
+                {
+                    **KEY,
+                    "card": "offense",
+                    "position": 1,
+                    "code": "ORB",
+                    "display": 60.0,
+                    "label": "Offensive rebounding",
+                    "value_text": "31.8%",
+                    "weight": 0.21,
+                },
+                {
+                    **KEY,
+                    "card": "offense",
+                    "position": 0,
+                    "code": "2PT",
+                    "display": 71.0,
+                    "label": "Two-point %",
+                    "value_text": "55.7%",
+                    "weight": 0.26,
+                },
+            ]
+        ),
+        "badges": pd.DataFrame(
+            [
+                {
+                    **KEY,
+                    "badge": "Elite Half-Court Offense",
+                    "percentile": 93.1,
+                    "kind": "performance",
+                    "side": "high",
+                    "family_label": "Strengths",
+                    "card": "offense",
+                    "description": "d",
+                    "provisional": False,
+                },
+                {
+                    **KEY,
+                    "badge": "Track Meet",
+                    "percentile": 86.2,
+                    "kind": "style",
+                    "side": "high",
+                    "family_label": "Style",
+                    "card": "pace_transition",
+                    "description": "d",
+                    "provisional": True,
+                },
+            ]
+        ),
+        "style_dna": pd.DataFrame(
+            [{**KEY, "code": "TMP", "percentile": 86.2, "label": "Pace", "position": 0}]
+        ),
+        "verdicts": pd.DataFrame(
+            [
+                {
+                    **KEY,
+                    "label": "Offensive rating",
+                    "value_text": "118.4",
+                    "rank": 2,
+                    "n_teams": 30,
+                    "side": "good",
+                },
+                {
+                    **KEY,
+                    "label": "Steals",
+                    "value_text": "6.8",
+                    "rank": 29,
+                    "n_teams": 30,
+                    "side": "bad",
+                },
+                {
+                    **KEY,
+                    "label": "Blocks",
+                    "value_text": "3.6",
+                    "rank": 30,
+                    "n_teams": 30,
+                    "side": "bad",
+                },
+            ]
+        ),
+    }
+
+
+def test_team_page_shapes_one_team_season() -> None:
+    page = team_page(tables(), "2026-27", 1)
+    assert page["team"]["record"] == "20–5" and page["team"]["net"] == "+10.9"
+    assert page["team"]["header"] == "#1E2329"
+    offense = page["cards"][0]
+    assert [s["code"] for s in offense["stats"]] == ["2PT", "ORB"]
+    assert offense["stats"][0]["weight"] == 26
+    # A card shows only its own badges; style badges point to the Style DNA radar.
+    assert [c["name"] for c in offense["chips"]] == ["Elite Half-Court Offense"]
+    assert [b["card"] for b in page["badges"]] == ["offense", "dna"]
+    assert page["badges"][1]["provisional"] is True
+    # Worst first in "Struggles with".
+    assert [v["rank"] for v in page["verdicts"]["bad"]] == [30, 29]
+    assert page["verdicts"]["good"][0]["width"] == 97

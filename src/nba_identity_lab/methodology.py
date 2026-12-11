@@ -238,6 +238,7 @@ class Confidence(_Strict):
 class CardStat(_Strict):
     metric: str
     code: str = Field(min_length=2, max_length=3)
+    label: str | None = None  # card wording when it differs from the metric's label
     direction: Literal[1, -1] = 1
     weight: float | None = Field(default=None, gt=0)
 
@@ -246,6 +247,7 @@ class Card(_Strict):
     """A team-page card (decision #27). Rated when every stat has a weight (estimated against
     ``target``); a context card has no weights and no target, and shows percentiles."""
 
+    dimension: str  # the card shows the badges of this dimension
     label: str
     target: str | None = None
     stats: list[CardStat] = Field(min_length=1)
@@ -344,6 +346,8 @@ class Methodology(_Strict):
         if self.cards is None:
             return
         for name, card in self.cards.items.items():
+            if card.dimension not in self.dimensions:
+                raise ValueError(f"card {name}: unknown dimension {card.dimension!r}")
             for stat in card.stats:
                 if stat.metric not in self.metrics:
                     raise ValueError(f"card {name}: unknown metric {stat.metric!r}")

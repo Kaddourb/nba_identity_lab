@@ -718,7 +718,8 @@ confidence:
 # 2016-17 to 2025-26), estimated by scripts/estimate_card_weights.py. Stats under `min_weight`
 # are dropped. `direction` is the card's reading of a stat (1 = more is better for the card).
 # Stat rating and card rating = center + spread x z, bounded to [1, 99]; the card composite is
-# re-standardized within the season first. The context card has no rating: its stats are shown
+# re-standardized within the season first. `label` renames a stat on the card when its direction
+# changes its meaning (Fouls avoided). A card shows the badges of its `dimension`. The context card has no rating: its stats are shown
 # as percentiles, `direction: -1` showing 100 - percentile (Youth instead of age).
 # ---------------------------------------------------------------------------------------------
 cards:
@@ -728,6 +729,7 @@ cards:
   tiers: {gold: 75, silver: 65}
   items:
     pace_transition:
+      dimension: pace_transition
       label: Pace & Transition
       target: Fast-break points per game
       stats:
@@ -736,6 +738,7 @@ cards:
         - {metric: pace, code: PAC, weight: 0.14}
         - {metric: steals, code: STL, weight: 0.14}
     passing:
+      dimension: ball_movement
       label: Passing
       target: Assist points created per 100 possessions
       stats:
@@ -744,26 +747,29 @@ cards:
         - {metric: potential_assists, code: POT, weight: 0.11}
         - {metric: secondary_assists, code: 2ND, weight: 0.04}
     physicality:
-      label: Physicality & Rebounding
+      dimension: physicality_rebounding
+      label: Physical
       target: Net second-chance and free-throw points per 100 possessions
       stats:
-        - {metric: free_throw_rate, code: FTD, weight: 0.23}
-        - {metric: fouls_allowed_rate, code: FAV, direction: -1, weight: 0.22}
+        - {metric: free_throw_rate, code: FTD, label: Free throws drawn, weight: 0.23}
+        - {metric: fouls_allowed_rate, code: FAV, label: Fouls avoided, direction: -1, weight: 0.22}
         - {metric: offensive_rebound_rate, code: ORB, weight: 0.19}
         - {metric: defensive_rebound_rate, code: DRB, weight: 0.16}
         - {metric: free_throw_pct, code: FT%, weight: 0.10}
         - {metric: contested_offensive_rebounds, code: CON, weight: 0.10}
     offense:
+      dimension: offensive_identity
       label: Offense
       target: Offensive rating
       stats:
         - {metric: two_point_pct, code: 2PT, weight: 0.26}
         - {metric: offensive_rebound_rate, code: ORB, weight: 0.21}
-        - {metric: turnover_rate, code: SEC, direction: -1, weight: 0.20}
+        - {metric: turnover_rate, code: SEC, label: Ball security, direction: -1, weight: 0.20}
         - {metric: three_point_pct, code: 3PT, weight: 0.19}
         - {metric: free_throw_points_per_fga, code: FTP, weight: 0.09}
         - {metric: three_point_rate, code: 3PA, weight: 0.05}
     defense:
+      dimension: defensive_identity
       label: Defense
       target: Defensive rating (lower is better)
       stats:
@@ -773,10 +779,11 @@ cards:
         - {metric: defensive_rebound_rate, code: DRB, weight: 0.17}
         - {metric: opp_free_throw_points_per_fga, code: OFT, direction: -1, weight: 0.08}
     roster:
+      dimension: team_structure
       label: Roster
       stats:
         - {metric: usage_concentration, code: STR}
-        - {metric: minutes_weighted_age, code: YTH, direction: -1}
+        - {metric: minutes_weighted_age, code: YTH, label: Youth, direction: -1}
         - {metric: continuity, code: CON}
         - {metric: top2_shot_share, code: TOP}
         - {metric: rotation_depth, code: DEP}

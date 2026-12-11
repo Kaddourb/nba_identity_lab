@@ -69,10 +69,21 @@ nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
 | `marts.reliability` | metric or score, cutoff | correlation between the value after N games and at season end (when cutoff data exists) |
 | `marts.noise_model_check` | cutoff | three-point rate reliability observed vs noise model, and the resulting noise inflation |
 | `marts.confidence` | team, current season, score | games played, interpolated reliability, level (high / medium / low) |
+| `marts.card_ratings` | team, season, card | team-page card rating (1-99), tier, rank in the season (decision #27) |
+| `marts.card_stats` | team, season, card, stat | weight, direction, z-score and the number shown on the card |
 
 Joining the three answers "why this score?": which metrics, with which weights, and the team's
 value on each. `extract.py` reads the metrics (per-100 normalization, filters, unreliable seasons),
 `scoring.py` computes z-scores, scores and percentiles, `marts.py` writes the tables.
+
+## App (phase 4)
+
+`nba-identity-lab export` (also run at the end of `build`) writes the app's display-ready tables to
+`data/app/*.parquet` (about 300 KB: teams, cards, card stats, badges, style DNA, verdicts).
+The Streamlit app (`app/streamlit_app.py`) reads only these files, never the warehouse, so it can
+later be deployed without the raw data. `nba_identity_lab/app/data.py` shapes one team page as JSON;
+`nba_identity_lab/app/team_page.html` renders it (cards, radar, badges, verdicts) in an embedded page, so the
+interactions (click a stat, Style DNA) run in the browser without reloading Streamlit.
 
 ## Exploring the data with Claude (MCP)
 

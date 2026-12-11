@@ -52,6 +52,11 @@ class Paths:
         return self.data_dir / "warehouse.duckdb"
 
     @property
+    def app_data_dir(self) -> Path:
+        """Display-ready tables read by the Streamlit app (``nba-identity-lab export``)."""
+        return self.data_dir / "app"
+
+    @property
     def methodology(self) -> Path:
         return self.config_dir / "methodology.yaml"
 

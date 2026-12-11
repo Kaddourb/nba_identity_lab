@@ -58,6 +58,8 @@ uv run nba-identity-lab ingest-cutoffs  # past seasons as of 10/20/30/41 games (
 uv run nba-identity-lab build        # rebuild data/warehouse.duckdb + team profiles (marts)
 uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
+uv run nba-identity-lab export       # app tables in data/app (also run by build)
+uv run streamlit run app/streamlit_app.py  # the app, locally
 ```
 
 A full ingestion (12 seasons, ~900 requests) takes about 40 minutes and `ingest-cutoffs` (~1,760
