@@ -92,6 +92,17 @@ def _rows(frame: pd.DataFrame, season: str, team_id: int) -> pd.DataFrame:
     return frame[(frame["season"] == season) & (frame["team_id"] == team_id)]
 
 
+def _archetype(team: pd.Series, side: str, family: str) -> dict[str, Any]:
+    """Archetype chip: name, description, match with the profile and the runner-up."""
+    match = team.get(f"{side}_match")
+    detail = team.get(f"{side}_description") or ""
+    if match is not None and pd.notna(match):
+        detail += f" Match {round(match)}% with the profile"
+        runner = team.get(f"{side}_runner_up")
+        detail += f"; next closest: {runner}." if runner else "."
+    return {"family": family, "name": team[f"{side}_archetype"], "detail": detail.strip()}
+
+
 def team_page(tables: dict[str, pd.DataFrame], season: str, team_id: int) -> dict[str, Any]:
     """Everything the team page shows for one team-season, as plain JSON types."""
     team = _rows(tables["teams"], season, team_id).iloc[0]
@@ -157,12 +168,14 @@ def team_page(tables: dict[str, pd.DataFrame], season: str, team_id: int) -> dic
             "games": int(team["gp"]),
             "record": f"{int(team['w'])}–{int(team['l'])}",
             "net": f"{team['net_rating']:+.1f}",
+            "overall": _number(team["overall"]),
+            "overall_rank": _number(team["overall_rank"]),
             "date": pd.Timestamp(team["snapshot_date"]).strftime("%b %d, %Y"),
             "header": header,
             "circle": circle,
             "archetypes": [
-                {"family": "Offense", "name": team["offensive_archetype"]},
-                {"family": "Defense", "name": team["defensive_archetype"]},
+                _archetype(team, "offensive", "Offense"),
+                _archetype(team, "defensive", "Defense"),
             ],
         },
         "cards": cards,
@@ -219,6 +232,7 @@ def league_page(tables: dict[str, pd.DataFrame], season: str) -> dict[str, Any]:
                 "w": int(team.w),
                 "l": int(team.l),
                 "net": round(float(team.net_rating), 1),
+                "overall": _number(team.overall),
                 "off": team.offensive_archetype or "Balanced",
                 "def": team.defensive_archetype or "Balanced",
                 "ratings": {c: _number(ratings.get((team.team_id, c))) for c in columns["card"]},

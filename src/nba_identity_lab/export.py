@@ -4,7 +4,7 @@ The app never reads the warehouse: it reads these Parquet files, a few hundred k
 so that it can later be deployed without the raw data. Every number comes from the ``marts``
 schema; this module only joins, labels and formats.
 
-* ``teams``: one row per team-season: name, record, net rating, archetypes.
+* ``teams``: one row per team-season: name, record, net rating, archetypes, overall rating.
 * ``cards`` and ``card_stats``: the team page's cards (decision #27).
 * ``badges``: every badge with the card it belongs to and a generated description.
 * ``style_dna``: the eight style axes (style scores and facets) as season percentiles.
@@ -84,16 +84,29 @@ def _teams(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
         SELECT d.season, d.team_id, d.team_abbreviation AS abbreviation, d.team_name AS name,
                a.gp, a.w, a.l, a.net_rating, a.snapshot_date,
                o.archetype AS offensive_archetype, o.provisional AS offensive_provisional,
-               df.archetype AS defensive_archetype, df.provisional AS defensive_provisional
+               o.match AS offensive_match, o.runner_up AS offensive_runner_up,
+               df.archetype AS defensive_archetype, df.provisional AS defensive_provisional,
+               df.match AS defensive_match, df.runner_up AS defensive_runner_up,
+               r.rating AS overall, r.rank AS overall_rank
         FROM staging.dim_team d
         JOIN staging.team_advanced a USING (season, team_id)
         LEFT JOIN marts.archetypes o
           ON o.season = d.season AND o.team_id = d.team_id AND o.family = 'offensive'
         LEFT JOIN marts.archetypes df
           ON df.season = d.season AND df.team_id = d.team_id AND df.family = 'defensive'
+        LEFT JOIN marts.team_ratings r ON r.season = d.season AND r.team_id = d.team_id
         ORDER BY d.season, d.team_abbreviation
         """
     ).fetchdf()
+
+
+def archetype_descriptions(methodology: Methodology) -> dict[str, str]:
+    """Description of every archetype name; the fallback explains itself."""
+    out = {}
+    for family in methodology.archetypes.values():
+        out.update({p.name: p.description for p in family.profiles})
+        out[family.fallback] = "No marked style trait: every axis close to the league average."
+    return out
 
 
 def _cards(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.DataFrame:
@@ -193,8 +206,12 @@ def export_app_data(
 ) -> dict[str, int]:
     """Write the app's tables as Parquet files in ``out_dir``; return their row counts."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    teams = _teams(con)
+    descriptions = archetype_descriptions(methodology)
+    for side in ("offensive", "defensive"):
+        teams[f"{side}_description"] = teams[f"{side}_archetype"].map(descriptions)
     tables = {
-        "teams": _teams(con),
+        "teams": teams,
         "cards": _cards(con, methodology),
         "card_stats": _card_stats(con, methodology),
         "badges": _badges(con, methodology),

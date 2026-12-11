@@ -594,69 +594,92 @@ dimensions:
       - bench_minutes_share    # r = 0.95 with rotation depth
 
 # ---------------------------------------------------------------------------------------------
-# Archetypes (decisions #23, #24). Explicit rules on percentiles within the season, applied in
-# order: the first rule whose conditions all hold gives the archetype, else the fallback.
-# Archetypes read STYLE only (scores or style metrics): never performance, never context.
+# Archetypes (decisions #23, #30). Each archetype is a profile: target percentiles on the style
+# axes that define it. A team gets the closest profile (root-mean-square distance on that
+# profile's axes; match = 100 - distance), unless every axis of the family lies inside
+# `neutral_band`: no marked trait, the fallback. Profiles come from an exploration of the
+# 2016-17 to 2026-27 style percentiles (k-means, 7 offensive families), then named and rounded.
+# Archetypes read STYLE only: never performance, never context.
 # ---------------------------------------------------------------------------------------------
 archetypes:
   offensive:
     label: Offensive archetype
     fallback: Balanced
-    rules:
-      # How the team creates comes first: it is the most structuring trait of an offense
-      # (ball movement and one-on-one creation are opposed, r = -0.63).
+    neutral_band: [30, 70]
+    axes:
+      - pace_transition.style
+      - ball_movement.style
+      - physicality_rebounding.style
+      - offensive_identity.three_point_volume
+      - offensive_identity.rim_pressure
+      - offensive_identity.shot_creation
+    profiles:
+      - name: Bully Ball
+        description: Physical and inside-out; lives at the rim, rarely shoots threes.
+        targets:
+          physicality_rebounding.style: 80
+          offensive_identity.rim_pressure: 80
+          offensive_identity.three_point_volume: 20
+      - name: Run & Move
+        description: Plays fast and moves the ball; shots come from the system, not one-on-one.
+        targets:
+          pace_transition.style: 80
+          ball_movement.style: 78
+          offensive_identity.shot_creation: 20
+          physicality_rebounding.style: 25
       - name: Heliocentric
-        description: One-on-one creation drives the offense; the ball sticks.
-        all:
-          - {score: offensive_identity.shot_creation, min: 65}
-          - {score: ball_movement.style, max: 40}
-      - name: Motion Offense
-        description: The ball moves; shots come from the system, not from one-on-one.
-        all:
-          - {score: ball_movement.style, min: 65}
-          - {score: offensive_identity.shot_creation, max: 40}
-      - name: Pace & Space
-        description: Plays fast and lives behind the arc.
-        all:
-          - {score: pace_transition.style, min: 65}
-          - {score: offensive_identity.three_point_volume, min: 65}
-      - name: Three-Point Barrage
-        description: Takes one of the league's largest shares of shots from three.
-        all:
-          - {score: offensive_identity.three_point_volume, min: 80}
-      - name: Rim Attackers
-        description: Takes one of the league's largest shares of shots at the rim.
-        all:
-          - {score: offensive_identity.rim_pressure, min: 75}
+        description: The ball sticks with its creators; slow, physical one-on-one offense.
+        targets:
+          ball_movement.style: 15
+          offensive_identity.shot_creation: 80
+          physicality_rebounding.style: 75
+          pace_transition.style: 30
+      - name: Five-Out Motion
+        description: Slow and patient; the ball moves around the arc for threes.
+        targets:
+          ball_movement.style: 70
+          offensive_identity.three_point_volume: 72
+          pace_transition.style: 25
+      - name: Pull-Up Shooters
+        description: Creators who shoot threes off the dribble; rarely attack the rim.
+        targets:
+          offensive_identity.shot_creation: 76
+          offensive_identity.three_point_volume: 76
+          offensive_identity.rim_pressure: 20
       - name: Mid-Range Maestros
-        description: Takes one of the league's largest shares of shots from mid-range.
-        all:
-          - {metric: midrange_rate, min: 80}
+        description: "Few threes and few rim attempts: the shots come from mid-range."
+        targets:
+          offensive_identity.three_point_volume: 15
+          offensive_identity.rim_pressure: 30
+          offensive_identity.shot_creation: 60
+      - name: Downhill Attack
+        description: Plays fast and attacks the rim off one-on-one creation.
+        targets:
+          pace_transition.style: 80
+          offensive_identity.rim_pressure: 75
+          offensive_identity.shot_creation: 65
+          ball_movement.style: 25
 
   defensive:
     label: Defensive archetype
     fallback: Balanced
-    rules:
+    neutral_band: [35, 65]
+    axes:
+      - defensive_identity.shot_profile_allowed
+      - defensive_identity.pressure
+    profiles:
       - name: Swarming Paint
         description: Protects the paint and takes risks to force turnovers.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, min: 60}
-          - {score: defensive_identity.pressure, min: 60}
+        targets: {defensive_identity.shot_profile_allowed: 75, defensive_identity.pressure: 75}
       - name: Drop & Contain
         description: Protects the paint and stays disciplined.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, min: 60}
-          - {score: defensive_identity.pressure, max: 40}
+        targets: {defensive_identity.shot_profile_allowed: 75, defensive_identity.pressure: 25}
       - name: Perimeter Havoc
         description: Runs shooters off the line and takes risks to force turnovers.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, max: 40}
-          - {score: defensive_identity.pressure, min: 60}
+        targets: {defensive_identity.shot_profile_allowed: 25, defensive_identity.pressure: 75}
       - name: Stay-Home Perimeter
         description: Runs shooters off the line and stays disciplined.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, max: 40}
-          - {score: defensive_identity.pressure, max: 40}
+        targets: {defensive_identity.shot_profile_allowed: 25, defensive_identity.pressure: 25}
 
 # ---------------------------------------------------------------------------------------------
 # Badges (decisions #23, #24): a badge when a score is at either extreme of its season.
@@ -788,3 +811,18 @@ cards:
         - {metric: top2_shot_share, code: TOP}
         - {metric: rotation_depth, code: DEP}
         - {metric: bench_minutes_share, code: BEN}
+
+# ---------------------------------------------------------------------------------------------
+# Team rating (decision #29): one overall number in the team page header. Every stat of the rated
+# cards (read in its card's direction) is weighted by how much it went with winning over the
+# `window` seasons BEFORE the rated season (non-negative ridge regression of the within-season
+# win% z-score), so a team never weighs its own season. Rating = center + spread x composite /
+# the composite's standard deviation over the `reference` seasons: a fixed scale, not
+# re-standardized every season, so no team is forced to 99.
+# ---------------------------------------------------------------------------------------------
+team_rating:
+  window: 3
+  ridge: 20
+  center: 60
+  spread: 12
+  reference: ["2016-17", "2025-26"]

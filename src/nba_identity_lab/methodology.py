@@ -160,40 +160,39 @@ class Normalization(_Strict):
     display: Literal["percentile"]
 
 
-class Condition(_Strict):
-    """A bound on a percentile (0-100): ``score`` is ``<dimension>.<score>`` (e.g.
-    ``ball_movement.style``, ``offensive_identity.shot_creation``); ``metric`` a metric name."""
+class ArchetypeProfile(_Strict):
+    """Target percentiles (0-100) on the style axes that define an archetype."""
 
-    score: str | None = None
-    metric: str | None = None
-    min: float | None = Field(default=None, ge=0, le=100)
-    max: float | None = Field(default=None, ge=0, le=100)
-
-    @model_validator(mode="after")
-    def _shape(self) -> Condition:
-        if (self.score is None) == (self.metric is None):
-            raise ValueError("a condition reads either a `score` or a `metric`")
-        if self.min is None and self.max is None:
-            raise ValueError("a condition needs `min` and/or `max`")
-        return self
-
-    @property
-    def target(self) -> str:
-        return self.score or self.metric or ""
-
-
-class ArchetypeRule(_Strict):
     name: str
     description: str
-    all: list[Condition]
+    targets: dict[str, float] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _bounded(self) -> ArchetypeProfile:
+        if any(not 0 <= v <= 100 for v in self.targets.values()):
+            raise ValueError(f"{self.name}: targets are percentiles, 0-100")
+        return self
 
 
 class ArchetypeFamily(_Strict):
-    """Rules applied in order: the first rule whose conditions all hold gives the archetype."""
+    """Closest profile wins (decision #30); the fallback when every axis is inside the band."""
 
     label: str
     fallback: str
-    rules: list[ArchetypeRule]
+    neutral_band: tuple[float, float]
+    axes: list[str] = Field(min_length=1)
+    profiles: list[ArchetypeProfile] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _shape(self) -> ArchetypeFamily:
+        low, high = self.neutral_band
+        if not 0 <= low < 50 < high <= 100:
+            raise ValueError(f"{self.label}: `neutral_band` must surround 50")
+        for profile in self.profiles:
+            outside = set(profile.targets) - set(self.axes)
+            if outside:
+                raise ValueError(f"{profile.name}: targets {sorted(outside)} are not family axes")
+        return self
 
 
 class BadgeItem(_Strict):
@@ -293,6 +292,19 @@ class Cards(_Strict):
         return "silver" if rating >= self.tiers.silver else "bronze"
 
 
+class TeamRating(_Strict):
+    """Overall team rating (decision #29): stat weights learned on the previous seasons' win%."""
+
+    window: int = Field(ge=1)
+    ridge: float = Field(ge=0)
+    center: float
+    spread: float = Field(gt=0)
+    reference: tuple[str, str]
+
+    def rating(self, z: float) -> int:
+        return int(max(1, min(99, round(self.center + self.spread * z))))
+
+
 class Methodology(_Strict):
     version: int
     normalization: Normalization
@@ -302,6 +314,7 @@ class Methodology(_Strict):
     badges: dict[str, BadgeFamily] = Field(default_factory=dict)
     confidence: Confidence | None = None
     cards: Cards | None = None
+    team_rating: TeamRating | None = None
 
     def score_kinds(self) -> dict[str, Kind]:
         """Every score id ``<dimension>.<score>`` with its kind."""
@@ -370,21 +383,14 @@ class Methodology(_Strict):
     def _check_labels(self) -> None:
         kinds = self.score_kinds()
         for family_name, family in self.archetypes.items():
-            for rule in family.rules:
-                for cond in rule.all:
-                    kind = kinds.get(cond.score or "") if cond.score else None
-                    if cond.metric is not None:
-                        if cond.metric not in self.metrics:
-                            raise ValueError(f"{rule.name}: unknown metric {cond.metric!r}")
-                        kind = self.metrics[cond.metric].kind
-                    if kind is None:
-                        raise ValueError(f"{rule.name}: unknown score {cond.score!r}")
-                    if kind != "style":
-                        # Archetypes describe how a team plays, never how well (CLAUDE.md).
-                        raise ValueError(
-                            f"{family_name} / {rule.name}: archetypes use style only, "
-                            f"{cond.target!r} is {kind}"
-                        )
+            for axis in family.axes:
+                if axis not in kinds:
+                    raise ValueError(f"{family_name}: unknown score {axis!r}")
+                if kinds[axis] != "style":
+                    # Archetypes describe how a team plays, never how well (CLAUDE.md).
+                    raise ValueError(
+                        f"{family_name}: archetypes use style only, {axis!r} is {kinds[axis]}"
+                    )
         for family_name, badges in self.badges.items():
             for item in badges.items:
                 if item.score not in kinds:

@@ -1,4 +1,4 @@
-"""Archetypes and badges: rule order, fallback, thresholds, evidence, and schema checks."""
+"""Archetypes (closest profile, fallback, evidence) and badges, and their schema checks."""
 
 import copy
 from pathlib import Path
@@ -26,43 +26,47 @@ def team(team_id: int, **pcts: float) -> dict:
     return row | {key.replace("__", "."): value for key, value in pcts.items()}
 
 
-def offensive(*teams: dict) -> dict[int, tuple[str, str]]:
+def offensive(*teams: dict) -> dict[int, dict]:
     result = assign_archetypes(pd.DataFrame(teams), METHODOLOGY)
     off = result[result.family == "offensive"]
-    return {r.team_id: (r.archetype, r.evidence) for r in off.itertuples()}
+    return {r.team_id: r._asdict() for r in off.itertuples()}
 
 
-def test_first_matching_rule_wins_and_fallback() -> None:
-    result = offensive(
-        team(
-            1,
-            **{
-                CREATION.replace(".", "__"): 90,
-                BALL.replace(".", "__"): 20,
-                THREE.replace(".", "__"): 95,
-            },
-        ),
-        team(2, **{THREE.replace(".", "__"): 95}),
-        team(3),
+PHY, RIM = "physicality_rebounding.style", "offensive_identity.rim_pressure"
+
+
+def pct(**values: float) -> dict:
+    return {key.replace(".", "__"): v for key, v in values.items()}
+
+
+def test_closest_profile_wins_with_match_and_runner_up() -> None:
+    houston = team(1, **pct(**{PHY: 97, RIM: 72, THREE: 14}))
+    result = offensive(houston)[1]
+    assert result["archetype"] == "Bully Ball"
+    # Distance on the profile's own axes: gaps (17, 8, 6) -> RMS 11.4 -> match 88.6.
+    assert result["match"] == 88.6
+    assert result["runner_up"] is not None and result["runner_up_match"] < result["match"]
+    assert result["evidence"] == (
+        "physicality_rebounding.style = 97 (target 80); "
+        "offensive_identity.rim_pressure = 72 (target 80); "
+        "offensive_identity.three_point_volume = 14 (target 20)"
     )
-    assert result[1][0] == "Heliocentric"  # rule 1 beats Three-Point Barrage (rule 4)
-    assert result[2][0] == "Three-Point Barrage"
-    assert result[3] == ("Balanced", "no rule matched")
+    assert result["targets"].split(",") == [PHY, RIM, THREE]
 
 
-def test_evidence_states_values_and_thresholds() -> None:
-    result = offensive(team(1, **{CREATION.replace(".", "__"): 90, BALL.replace(".", "__"): 20}))
-    assert result[1][1] == (
-        "offensive_identity.shot_creation = 90 (>= 65); ball_movement.style = 20 (<= 40)"
-    )
+def test_fallback_only_without_a_marked_trait() -> None:
+    neutral = team(1, **pct(**{BALL: 69, CREATION: 31}))  # inside the 30-70 band
+    marked = team(2, **pct(**{BALL: 71}))  # one axis outside is enough
+    result = offensive(neutral, marked)
+    assert result[1]["archetype"] == "Balanced" and pd.isna(result[1]["match"])
+    assert "(all within 30-70)" in result[1]["evidence"]
+    assert result[2]["archetype"] != "Balanced"
 
 
-def test_bounds_are_inclusive_and_missing_values_never_match() -> None:
-    edge = team(1, **{CREATION.replace(".", "__"): 65, BALL.replace(".", "__"): 40})
-    missing = team(2, **{CREATION.replace(".", "__"): float("nan"), BALL.replace(".", "__"): 0})
-    result = offensive(edge, missing)
-    assert result[1][0] == "Heliocentric"
-    assert result[2][0] != "Heliocentric"
+def test_profiles_with_missing_inputs_are_skipped() -> None:
+    result = offensive(team(1, **pct(**{PHY: float("nan"), BALL: 15, CREATION: 85})))[1]
+    # Bully Ball and Heliocentric need physicality: the closest computable profile wins.
+    assert result["archetype"] not in ("Bully Ball", "Heliocentric")
 
 
 def test_badges_at_both_extremes_only() -> None:
@@ -96,14 +100,10 @@ def invalid(raw: dict, change) -> None:
 
 def test_archetypes_use_style_only(raw) -> None:
     def use_performance(d):
-        d["archetypes"]["offensive"]["rules"][0]["all"].append(
-            {"score": "offensive_identity.performance", "min": 50}
-        )
+        d["archetypes"]["offensive"]["axes"].append("offensive_identity.performance")
 
     def use_context(d):
-        d["archetypes"]["offensive"]["rules"][0]["all"].append(
-            {"metric": "minutes_weighted_age", "min": 50}
-        )
+        d["archetypes"]["offensive"]["axes"].append("team_structure.continuity")
 
     invalid(raw, use_performance)
     invalid(raw, use_context)
@@ -118,15 +118,16 @@ def test_badge_family_kind_must_match(raw) -> None:
     invalid(raw, style_badge_on_performance)
 
 
-def test_conditions_need_a_known_target_and_a_bound(raw) -> None:
-    rule = ["archetypes", "offensive", "rules", 0, "all"]
+def test_profiles_are_checked(raw) -> None:
+    def target_outside_axes(d):
+        d["archetypes"]["defensive"]["profiles"][0]["targets"]["pace_transition.style"] = 50
 
-    def at(d):
-        node = d
-        for key in rule:
-            node = node[key]
-        return node
+    def target_not_a_percentile(d):
+        d["archetypes"]["defensive"]["profiles"][0]["targets"]["defensive_identity.pressure"] = 120
 
-    invalid(raw, lambda d: at(d).append({"score": "nope.style", "min": 50}))
-    invalid(raw, lambda d: at(d).append({"score": BALL}))
-    invalid(raw, lambda d: at(d).append({"score": BALL, "metric": "pace", "min": 1}))
+    def band_not_around_50(d):
+        d["archetypes"]["defensive"]["neutral_band"] = [55, 70]
+
+    invalid(raw, target_outside_axes)
+    invalid(raw, target_not_a_percentile)
+    invalid(raw, band_not_around_50)

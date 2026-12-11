@@ -11,7 +11,7 @@ button{font:inherit;cursor:pointer}
 .page{max-width:1280px;margin:0 auto;padding:4px 4px 24px;display:flex;flex-direction:column;gap:20px}
 .panel{border-radius:20px;padding:18px 20px;background:#0F1624;display:flex;flex-direction:column;gap:12px}
 .panel h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;text-transform:uppercase}
-.grid{display:grid;grid-template-columns:34px minmax(170px,1.6fr) 60px 56px minmax(120px,1fr) minmax(120px,1fr) repeat(var(--cards),50px) 70px;gap:10px;align-items:center}
+.grid{display:grid;grid-template-columns:34px minmax(170px,1.6fr) 60px 56px minmax(120px,1fr) minmax(120px,1fr) 54px repeat(var(--cards),50px) 70px;gap:10px;align-items:center}
 .row{padding:7px 10px;border-radius:12px;cursor:pointer;transition:background .12s ease}.row:hover{background:#141E30}
 .sort{border:none;background:none;padding:0;font-size:11px;font-weight:700;letter-spacing:.08em}.sort:hover{color:#EAF0F7 !important}
 .chip{cursor:pointer;padding:3px 7px;border-radius:999px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;color:#FFFFFF}
@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer}
 <div class="page" id="page"></div>
 <script>
 const DATA = /*DATA*/;
-const state = { sort: 'net' };
+const state = { sort: 'overall' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tier = (r) => (r === null ? ['#2A3447', '#EAF0F7'] : r >= 75 ? ['#E8C766', '#1E1606'] : r >= 65 ? ['#C9D2DE', '#101722'] : ['#C98B5A', '#22130A']);
 
@@ -41,11 +41,11 @@ function openTeam(abbr) {
 }
 
 function ranking() {
-  const value = (r) => (state.sort === 'net' ? r.net : (r.ratings[state.sort] ?? -1));
+  const value = (r) => (state.sort === 'net' ? r.net : state.sort === 'overall' ? (r.overall ?? -1) : (r.ratings[state.sort] ?? -1));
   const rows = [...DATA.rows].sort((a, b) => value(b) - value(a));
   const head = (key, text, title) => `<button class="sort" data-sort="${key}" title="${esc(title)}" style="color:${state.sort === key ? '#7FD1A6' : '#6F8099'};text-align:${key === 'net' ? 'left' : 'center'}">${esc(text)} ${state.sort === key ? '▼' : ''}</button>`;
   const header = `<div class="grid" style="padding:8px 10px;font-size:11px;font-weight:700;letter-spacing:0.08em;color:#6F8099">
-    <span>#</span><span>TEAM</span><span>RECORD</span>${head('net', 'NET', 'Sort by net rating')}<span>OFFENSE</span><span>DEFENSE</span>
+    <span>#</span><span>TEAM</span><span>RECORD</span>${head('net', 'NET', 'Sort by net rating')}<span>OFFENSE</span><span>DEFENSE</span>${head('overall', 'OVR', 'Sort by overall team rating')}
     ${DATA.columns.map((c) => head(c.key, c.code, 'Sort by ' + c.label + ' rating')).join('')}<span style="text-align:right">BADGES</span></div>`;
   const body = rows.map((r, i) => `<div class="grid row" data-team="${esc(r.abbr)}" title="Open the ${esc(r.name)} team page">
     <span class="cond" style="font-size:18px;color:#6F8099">${i + 1}</span>
@@ -56,10 +56,11 @@ function ranking() {
     <span style="font-size:14px;font-weight:700;color:${r.net >= 0 ? '#4ADE80' : '#F87171'};font-variant-numeric:tabular-nums">${r.net > 0 ? '+' : ''}${r.net.toFixed(1)}</span>
     <span style="font-size:13px;color:${r.off === 'Balanced' ? '#6F8099' : '#EAF0F7'}">${esc(r.off)}</span>
     <span style="font-size:13px;color:${r.def === 'Balanced' ? '#6F8099' : '#EAF0F7'}">${esc(r.def)}</span>
+    ${(() => { const [bg, fg] = tier(r.overall); return `<span class="cond" style="height:32px;border-radius:8px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:21px;box-shadow:inset 0 0 0 2px rgba(255,255,255,0.35)">${r.overall ?? '–'}</span>`; })()}
     ${DATA.columns.map((c) => { const v = r.ratings[c.key]; const [bg, fg] = tier(v); return `<span class="cond" style="height:32px;border-radius:8px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:19px">${v ?? '–'}</span>`; }).join('')}
     <span style="display:flex;justify-content:flex-end;gap:6px;font-size:13px;font-weight:700"><span style="color:#4ADE80" title="Strength badges">▲ ${r.up}</span><span style="color:#F87171" title="Weakness badges">▼ ${r.down}</span></span>
   </div>`).join('');
-  return `<section aria-label="Ranking" style="border-radius:20px;padding:10px 12px 12px;background:#0F1624;overflow-x:auto;--cards:${DATA.columns.length}"><div style="min-width:1040px">${header}${body}</div></section>`;
+  return `<section aria-label="Ranking" style="border-radius:20px;padding:10px 12px 12px;background:#0F1624;overflow-x:auto;--cards:${DATA.columns.length}"><div style="min-width:1110px">${header}${body}</div></section>`;
 }
 
 function landscape(key, title) {

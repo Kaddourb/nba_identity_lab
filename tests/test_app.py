@@ -43,6 +43,11 @@ def tables() -> dict[str, pd.DataFrame]:
                     "snapshot_date": pd.Timestamp("2026-12-10"),
                     "offensive_archetype": "Motion Offense",
                     "defensive_archetype": None,
+                    "offensive_match": 84.2,
+                    "offensive_runner_up": "Five-Out Motion",
+                    "offensive_description": "Plays fast.",
+                    "overall": 79,
+                    "overall_rank": 1,
                 }
             ]
         ),
@@ -154,6 +159,10 @@ def test_team_page_shapes_one_team_season() -> None:
     page = team_page(tables(), "2026-27", 1)
     assert page["team"]["record"] == "20–5" and page["team"]["net"] == "+10.9"
     assert page["team"]["header"] == "#1E2329"
+    assert (page["team"]["overall"], page["team"]["overall_rank"]) == (79, 1)
+    assert page["team"]["archetypes"][0]["detail"] == (
+        "Plays fast. Match 84% with the profile; next closest: Five-Out Motion."
+    )
     offense = page["cards"][0]
     assert [s["code"] for s in offense["stats"]] == ["2PT", "ORB"]
     assert offense["stats"][0]["weight"] == 26
