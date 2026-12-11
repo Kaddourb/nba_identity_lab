@@ -53,7 +53,7 @@ function card(c) {
   const stats = c.stats.map((s, i) => {
     const on = selected && state.stat === i;
     return `<button class="stat" data-card="${c.key}" data-stat="${i}" aria-pressed="${on}" aria-label="${esc(s.label + ' ' + s.value)}" style="border:none;border-radius:8px;background:${on ? 'rgba(0,0,0,0.18)' : 'transparent'};color:inherit;display:flex;align-items:baseline;gap:6px;padding:5px 6px;min-height:36px;text-align:left">
-      <span class="cond" style="font-size:22px;min-width:26px">${s.value ?? '–'}</span><span style="font-size:12px;font-weight:800;letter-spacing:0.06em">${esc(s.code)}</span></button>`;
+      <span class="cond" style="font-size:22px;min-width:26px;opacity:${s.low ? 0.55 : 1}" title="${s.low ? 'Low confidence: too few games to be sure' : ''}">${s.value ?? '–'}</span><span style="font-size:12px;font-weight:800;letter-spacing:0.06em">${esc(s.code)}</span></button>`;
   }).join('');
   const chips = c.chips.map((b) => `<span class="has-tip" tabindex="0" style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap;background:${chipBg}">${esc(b.name)}<span class="tip tip-left" role="tooltip">${esc(b.desc)}</span></span>`).join('');
   return `<article class="lift" style="position:relative;border-radius:18px;padding:14px 14px 12px;background:${bg};color:${fg};display:flex;flex-direction:column;gap:10px;outline:${selected ? '3px solid #7FD1A6' : 'none'};outline-offset:3px">
@@ -89,7 +89,7 @@ function radar() {
   }).join('');
   const f = state.dna ? null : cur.stats[state.stat];
   const focus = f
-    ? { value: f.value ?? '–', label: f.label, text: f.text + ' · ' + (f.weight !== null ? 'weight ' + f.weight + '% of the ' + cur.name + ' rating' : 'context percentile') }
+    ? { value: f.value ?? '–', label: f.label, text: f.text + (f.low ? ' · low confidence' : '') + ' · ' + (f.weight !== null ? 'weight ' + f.weight + '% of the ' + cur.name + ' rating' : 'context percentile') }
     : { value: DATA.dna.length, label: 'Style axes', text: 'Season percentiles · click a card stat to zoom in' };
   return `<section class="panel" aria-label="Radar">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
@@ -130,12 +130,13 @@ function verdicts() {
       <span aria-hidden="true" style="width:40px;height:40px;border-radius:12px;background:${color};display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#070B14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><g transform="${flip}"><path d="M7 21H4V11h3z M7 11l4-8c1.7 0 3 1.3 3 3v3h5.5c1.4 0 2.4 1.3 2 2.6l-2 7C19.2 20.4 18.3 21 17.3 21H7"></path></g></svg></span>
       <h2>${title} <span style="color:${color}">${items.length}</span></h2>
     </div>
-    ${items.map((i) => `<div style="display:grid;grid-template-columns:minmax(120px,190px) 90px minmax(0,1fr) 44px;gap:12px;align-items:center">
+    ${items.map((i) => `<div title="${i.low ? 'Low confidence: too few games to be sure' : ''}" style="display:grid;grid-template-columns:minmax(120px,190px) 90px minmax(0,1fr) 44px;gap:12px;align-items:center;opacity:${i.low ? 0.45 : 1}">
       <span style="font-size:14px;font-weight:600">${esc(i.name)}</span>
       <span style="font-size:14px;font-weight:700;color:#C3CFE0;font-variant-numeric:tabular-nums">${esc(i.value)}</span>
       <span style="height:12px;border-radius:6px;background:#1C2638;display:block"><span style="height:12px;border-radius:6px;width:${Math.max(i.width, 3)}%;background:${color};display:block"></span></span>
       <span class="cond" style="font-size:22px;text-align:right">#${i.rank}</span></div>`).join('')}
     ${items.length ? '' : `<div style="font-size:14px;color:#9FB0C8">${empty}</div>`}
+    ${items.some((i) => i.low) ? '<div style="font-size:12px;color:#7F8EA6">Faded: low confidence, too few games played to be sure.</div>' : ''}
   </section>`;
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px">
     ${block('Does well', DATA.verdicts.good, '#4ADE80', '', 'No quality stat in the league top 5')}

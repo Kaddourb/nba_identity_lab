@@ -70,6 +70,14 @@ def badge_description(methodology: Methodology, score_id: str, side: str, thresh
     return f"{name}{detail} in the {where} {share}% of the league."
 
 
+def _with_confidence(con: duckdb.DuckDBPyConnection, frame: pd.DataFrame) -> pd.DataFrame:
+    """Add each metric's confidence level (current season only; empty for complete seasons)."""
+    levels = con.execute(
+        "SELECT season, team_id, target AS metric, level AS confidence FROM marts.confidence"
+    ).fetchdf()
+    return frame.merge(levels, on=["season", "team_id", "metric"], how="left")
+
+
 def _teams(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     return con.execute(
         """
@@ -125,7 +133,7 @@ def _card_stats(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.
     stats["value_text"] = [
         format_value(m, v) for m, v in zip(stats.metric, stats.value, strict=True)
     ]
-    return stats
+    return _with_confidence(con, stats)
 
 
 def _badges(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.DataFrame:
@@ -176,9 +184,8 @@ def _verdicts(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.Da
     out["label"] = out["metric"].map({n: m.label for n, m in methodology.metrics.items()})
     out["value_text"] = [format_value(m, v) for m, v in zip(out.metric, out.value, strict=True)]
     columns = ["season", "team_id", "metric", "label", "value", "value_text", "rank", "n_teams"]
-    return out[[*columns, "side"]].sort_values(
-        ["season", "team_id", "side", "rank"], ignore_index=True
-    )
+    out = _with_confidence(con, out[[*columns, "side"]])
+    return out.sort_values(["season", "team_id", "side", "rank"], ignore_index=True)
 
 
 def export_app_data(

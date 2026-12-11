@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from nba_identity_lab.app.data import team_page
+from nba_identity_lab.app.data import league_page, team_page
 from nba_identity_lab.export import badge_description, format_value
 from nba_identity_lab.methodology import load_methodology
 
@@ -72,6 +72,7 @@ def tables() -> dict[str, pd.DataFrame]:
                     "label": "Offensive rebounding",
                     "value_text": "31.8%",
                     "weight": 0.21,
+                    "confidence": "low",
                 },
                 {
                     **KEY,
@@ -82,6 +83,7 @@ def tables() -> dict[str, pd.DataFrame]:
                     "label": "Two-point %",
                     "value_text": "55.7%",
                     "weight": 0.26,
+                    "confidence": None,
                 },
             ]
         ),
@@ -123,6 +125,7 @@ def tables() -> dict[str, pd.DataFrame]:
                     "rank": 2,
                     "n_teams": 30,
                     "side": "good",
+                    "confidence": "high",
                 },
                 {
                     **KEY,
@@ -131,6 +134,7 @@ def tables() -> dict[str, pd.DataFrame]:
                     "rank": 29,
                     "n_teams": 30,
                     "side": "bad",
+                    "confidence": None,
                 },
                 {
                     **KEY,
@@ -139,6 +143,7 @@ def tables() -> dict[str, pd.DataFrame]:
                     "rank": 30,
                     "n_teams": 30,
                     "side": "bad",
+                    "confidence": None,
                 },
             ]
         ),
@@ -152,6 +157,7 @@ def test_team_page_shapes_one_team_season() -> None:
     offense = page["cards"][0]
     assert [s["code"] for s in offense["stats"]] == ["2PT", "ORB"]
     assert offense["stats"][0]["weight"] == 26
+    assert [s["low"] for s in offense["stats"]] == [False, True]
     # A card shows only its own badges; style badges point to the Style DNA radar.
     assert [c["name"] for c in offense["chips"]] == ["Elite Half-Court Offense"]
     assert [b["card"] for b in page["badges"]] == ["offense", "dna"]
@@ -159,3 +165,15 @@ def test_team_page_shapes_one_team_season() -> None:
     # Worst first in "Struggles with".
     assert [v["rank"] for v in page["verdicts"]["bad"]] == [30, 29]
     assert page["verdicts"]["good"][0]["width"] == 97
+
+
+def test_league_page_lists_every_team_with_its_ratings() -> None:
+    data = tables()
+    data["badges"].loc[1, "kind"] = "performance"
+    data["badges"].loc[1, "side"] = "low"
+    page = league_page(data, "2026-27")
+    assert [c["code"] for c in page["columns"]] == ["OFF"]
+    row = page["rows"][0]
+    assert row["ratings"] == {"offense": 73}
+    assert (row["off"], row["def"]) == ("Motion Offense", "Balanced")
+    assert (row["up"], row["down"]) == (1, 1)

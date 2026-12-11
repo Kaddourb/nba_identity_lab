@@ -85,6 +85,11 @@ later be deployed without the raw data. `nba_identity_lab/app/data.py` shapes on
 `nba_identity_lab/app/team_page.html` renders it (cards, radar, badges, verdicts) in an embedded page, so the
 interactions (click a stat, Style DNA) run in the browser without reloading Streamlit.
 
+Navigation (`app/streamlit_app.py`): a **Teams** section with the Team page (`app/team.py`, default)
+and the League page (`app/league.py`); a **Players** section will be added later. The season and
+team live in the URL (`?season=2026-27&team=SAS`), so a page can link to another: clicking a team
+on the League page opens its team page. Shared helpers: `nba_identity_lab/app/ui.py`.
+
 ## Exploring the data with Claude (MCP)
 
 `src/nba_identity_lab/mcp_server.py` is a small [MCP](https://modelcontextprotocol.io) server,

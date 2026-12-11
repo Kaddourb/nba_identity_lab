@@ -126,6 +126,7 @@ def team_page(tables: dict[str, pd.DataFrame], season: str, team_id: int) -> dic
                         "label": s.label,
                         "text": s.value_text,
                         "weight": None if pd.isna(s.weight) else round(100 * s.weight),
+                        "low": s.confidence == "low",
                     }
                     for s in own.itertuples()
                 ],
@@ -143,6 +144,7 @@ def team_page(tables: dict[str, pd.DataFrame], season: str, team_id: int) -> dic
                 "value": v.value_text,
                 "rank": int(v.rank),
                 "width": round(100 * (v.n_teams - v.rank) / (v.n_teams - 1)),
+                "low": v.confidence == "low",
             }
             for v in rows.itertuples()
         ]
@@ -184,4 +186,55 @@ def team_page(tables: dict[str, pd.DataFrame], season: str, team_id: int) -> dic
             for b in badges.itertuples()
         ],
         "verdicts": {"good": verdict("good"), "bad": verdict("bad")},
+    }
+
+
+# Short column codes of the rated cards on the League page, in card order.
+CARD_CODES = {
+    "pace_transition": "PAC",
+    "passing": "PAS",
+    "physicality": "PHY",
+    "offense": "OFF",
+    "defense": "DEF",
+}
+
+
+def league_page(tables: dict[str, pd.DataFrame], season: str) -> dict[str, Any]:
+    """Every team of a season: record, archetypes, card ratings and badge counts."""
+    teams = tables["teams"][tables["teams"]["season"] == season]
+    cards = tables["cards"][(tables["cards"]["season"] == season) & tables["cards"]["rated"]]
+    badges = tables["badges"][
+        (tables["badges"]["season"] == season) & (tables["badges"]["kind"] == "performance")
+    ]
+    columns = cards[["card", "label", "position"]].drop_duplicates("card").sort_values("position")
+    ratings = cards.set_index(["team_id", "card"])["rating"]
+    rows = []
+    for team in teams.itertuples():
+        own = badges[badges["team_id"] == team.team_id]
+        header, circle = TEAM_COLORS.get(team.abbreviation, DEFAULT_COLORS)
+        rows.append(
+            {
+                "abbr": team.abbreviation,
+                "name": team.name,
+                "w": int(team.w),
+                "l": int(team.l),
+                "net": round(float(team.net_rating), 1),
+                "off": team.offensive_archetype or "Balanced",
+                "def": team.defensive_archetype or "Balanced",
+                "ratings": {c: _number(ratings.get((team.team_id, c))) for c in columns["card"]},
+                "up": int((own["side"] == "high").sum()),
+                "down": int((own["side"] == "low").sum()),
+                "header": header,
+                "circle": circle,
+            }
+        )
+    date = pd.Timestamp(teams["snapshot_date"].max()).strftime("%b %d, %Y")
+    return {
+        "season": season,
+        "date": date,
+        "columns": [
+            {"key": c.card, "code": CARD_CODES.get(c.card, c.card[:3].upper()), "label": c.label}
+            for c in columns.itertuples()
+        ],
+        "rows": rows,
     }

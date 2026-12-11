@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14;color:#EAF0F7;font-family:Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed',sans-serif;font-weight:800}
+.page{max-width:1280px;margin:0 auto;padding:4px 4px 24px;display:flex;flex-direction:column;gap:20px}
+.panel{border-radius:20px;padding:18px 20px;background:#0F1624;display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:34px minmax(170px,1.6fr) 60px 56px minmax(120px,1fr) minmax(120px,1fr) repeat(var(--cards),50px) 70px;gap:10px;align-items:center}
+.row{padding:7px 10px;border-radius:12px;cursor:pointer;transition:background .12s ease}.row:hover{background:#141E30}
+.sort{border:none;background:none;padding:0;font-size:11px;font-weight:700;letter-spacing:.08em}.sort:hover{color:#EAF0F7 !important}
+.chip{cursor:pointer;padding:3px 7px;border-radius:999px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;color:#FFFFFF}
+.chip:hover{filter:brightness(1.25)}
+.legend{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const DATA = /*DATA*/;
+const state = { sort: 'net' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tier = (r) => (r === null ? ['#2A3447', '#EAF0F7'] : r >= 75 ? ['#E8C766', '#1E1606'] : r >= 65 ? ['#C9D2DE', '#101722'] : ['#C98B5A', '#22130A']);
+
+// Open a team page: the app keeps the season and team in the URL. The embedded page may not
+// navigate the app itself (sandbox), so the link is created and followed in the app's page.
+function openTeam(abbr) {
+  const top = window.parent;
+  const url = new URL('.', top.location.href); // the Team page is the app's default page
+  url.search = new URLSearchParams({ season: DATA.season, team: abbr }).toString();
+  const link = top.document.createElement('a');
+  link.href = url.toString();
+  top.document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function ranking() {
+  const value = (r) => (state.sort === 'net' ? r.net : (r.ratings[state.sort] ?? -1));
+  const rows = [...DATA.rows].sort((a, b) => value(b) - value(a));
+  const head = (key, text, title) => `<button class="sort" data-sort="${key}" title="${esc(title)}" style="color:${state.sort === key ? '#7FD1A6' : '#6F8099'};text-align:${key === 'net' ? 'left' : 'center'}">${esc(text)} ${state.sort === key ? '▼' : ''}</button>`;
+  const header = `<div class="grid" style="padding:8px 10px;font-size:11px;font-weight:700;letter-spacing:0.08em;color:#6F8099">
+    <span>#</span><span>TEAM</span><span>RECORD</span>${head('net', 'NET', 'Sort by net rating')}<span>OFFENSE</span><span>DEFENSE</span>
+    ${DATA.columns.map((c) => head(c.key, c.code, 'Sort by ' + c.label + ' rating')).join('')}<span style="text-align:right">BADGES</span></div>`;
+  const body = rows.map((r, i) => `<div class="grid row" data-team="${esc(r.abbr)}" title="Open the ${esc(r.name)} team page">
+    <span class="cond" style="font-size:18px;color:#6F8099">${i + 1}</span>
+    <span style="display:flex;align-items:center;gap:10px;min-width:0">
+      <span aria-hidden="true" class="cond" style="width:30px;height:30px;flex:none;border-radius:50%;background:${r.header};border:2px solid ${r.circle};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px">${esc(r.abbr)}</span>
+      <span style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</span></span>
+    <span style="font-size:14px;color:#C3CFE0;font-variant-numeric:tabular-nums">${r.w}–${r.l}</span>
+    <span style="font-size:14px;font-weight:700;color:${r.net >= 0 ? '#4ADE80' : '#F87171'};font-variant-numeric:tabular-nums">${r.net > 0 ? '+' : ''}${r.net.toFixed(1)}</span>
+    <span style="font-size:13px;color:${r.off === 'Balanced' ? '#6F8099' : '#EAF0F7'}">${esc(r.off)}</span>
+    <span style="font-size:13px;color:${r.def === 'Balanced' ? '#6F8099' : '#EAF0F7'}">${esc(r.def)}</span>
+    ${DATA.columns.map((c) => { const v = r.ratings[c.key]; const [bg, fg] = tier(v); return `<span class="cond" style="height:32px;border-radius:8px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:19px">${v ?? '–'}</span>`; }).join('')}
+    <span style="display:flex;justify-content:flex-end;gap:6px;font-size:13px;font-weight:700"><span style="color:#4ADE80" title="Strength badges">▲ ${r.up}</span><span style="color:#F87171" title="Weakness badges">▼ ${r.down}</span></span>
+  </div>`).join('');
+  return `<section aria-label="Ranking" style="border-radius:20px;padding:10px 12px 12px;background:#0F1624;overflow-x:auto;--cards:${DATA.columns.length}"><div style="min-width:1040px">${header}${body}</div></section>`;
+}
+
+function landscape(key, title) {
+  const groups = {};
+  for (const r of DATA.rows) (groups[r[key]] = groups[r[key]] || []).push(r);
+  const names = Object.keys(groups).sort((a, b) => (a === 'Balanced') - (b === 'Balanced') || groups[b].length - groups[a].length);
+  return `<section class="panel" aria-label="${title}"><h2>${title}</h2>
+    ${names.map((name) => `<div style="display:grid;grid-template-columns:170px 28px minmax(0,1fr);gap:10px;align-items:center">
+      <span style="font-size:14px;font-weight:700;color:${name === 'Balanced' ? '#6F8099' : '#EAF0F7'}">${esc(name)}</span>
+      <span class="cond" style="font-size:20px;color:#6F8099">${groups[name].length}</span>
+      <span style="display:flex;flex-wrap:wrap;gap:4px">${groups[name].sort((a, b) => b.net - a.net).map((r) => `<span class="chip" data-team="${esc(r.abbr)}" title="${esc(r.name)}" style="background:${r.header};border:1px solid ${r.circle}">${esc(r.abbr)}</span>`).join('')}</span>
+    </div>`).join('')}</section>`;
+}
+
+function render() {
+  document.getElementById('page').innerHTML = `<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px">
+      <div><h1 class="cond" style="margin:0;font-size:46px;text-transform:uppercase;line-height:1">League · ${esc(DATA.season)}</h1>
+      <div style="margin-top:6px;font-size:13px;color:#9FB0C8">${DATA.rows.length} teams · data ${esc(DATA.date)} · card ratings: 60 = league average</div></div>
+      <div style="display:flex;gap:14px;font-size:12px;color:#9FB0C8"><span class="legend"><i style="background:#E8C766"></i>Gold ≥ 75</span><span class="legend"><i style="background:#C9D2DE"></i>Silver ≥ 65</span><span class="legend"><i style="background:#C98B5A"></i>Bronze</span></div>
+    </header>`
+    + ranking()
+    + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:20px">${landscape('off', 'Offensive archetypes')}${landscape('def', 'Defensive archetypes')}</div>`
+    + `<div style="font-size:12px;color:#6F8099">Click a team to open its team page.</div>`;
+}
+
+document.addEventListener('click', (e) => {
+  const sort = e.target.closest('[data-sort]');
+  const team = e.target.closest('[data-team]');
+  if (sort) { state.sort = sort.dataset.sort; render(); } else if (team) openTeam(team.dataset.team);
+});
+render();
+</script>
+</body>
+</html>
