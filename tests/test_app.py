@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from nba_identity_lab.app.data import league_page, team_page
+from nba_identity_lab.app.data import league_page, matchup_edges, team_page
 from nba_identity_lab.export import badge_description, format_value
 from nba_identity_lab.methodology import load_methodology
 
@@ -186,3 +186,39 @@ def test_league_page_lists_every_team_with_its_ratings() -> None:
     assert row["ratings"] == {"offense": 73}
     assert (row["off"], row["def"]) == ("Motion Offense", "Balanced")
     assert (row["up"], row["down"]) == (1, 1)
+
+
+def card(key: str, rating, stats: list[tuple[str, int, str]]) -> dict:
+    return {
+        "key": key,
+        "name": key.title(),
+        "rating": rating,
+        "stats": [{"label": label, "value": value, "text": text} for label, value, text in stats],
+    }
+
+
+def test_matchup_edges_count_each_stat_once_and_keep_clear_gaps() -> None:
+    first = {
+        "cards": [
+            card("offense", 73, [("ORB", 60, "31%"), ("3P%", 52, "34%")]),
+            card("physical", 82, [("ORB", 60, "31%"), ("FT%", 71, "80%")]),
+            card("roster", None, [("Youth", 90, "24.1")]),
+        ]
+    }
+    second = {
+        "cards": [
+            card("offense", 91, [("ORB", 78, "36%"), ("3P%", 83, "39%")]),
+            card("physical", 83, [("ORB", 78, "36%"), ("FT%", 68, "78%")]),
+            card("roster", None, [("Youth", 10, "29.0")]),
+        ]
+    }
+    edges = matchup_edges(first, second)
+    assert [e["label"] for e in edges["second"]] == ["3P%", "ORB"]  # ORB once, biggest first
+    assert edges["second"][0] == {
+        "label": "3P%",
+        "card": "Offense",
+        "gap": 31,
+        "own": "39%",
+        "other": "34%",
+    }
+    assert edges["first"] == []  # FT% +3 is below the 6-point minimum; roster is context

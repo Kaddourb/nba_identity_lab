@@ -252,3 +252,53 @@ def league_page(tables: dict[str, pd.DataFrame], season: str) -> dict[str, Any]:
         ],
         "rows": rows,
     }
+
+
+EDGE_MIN_GAP = 6  # half a standard deviation on the card scale (12 = one)
+EDGE_COUNT = 6
+
+
+def matchup_edges(first: dict[str, Any], second: dict[str, Any]) -> dict[str, list]:
+    """The biggest stat-rating gaps between two team pages, each stat once (a stat can sit on
+    two cards): where each team has the edge, largest first."""
+    other = {c["key"]: c for c in second["cards"]}
+    seen, gaps = set(), []
+    for card in first["cards"]:
+        if card["rating"] is None or card["key"] not in other:
+            continue
+        for mine, theirs in zip(card["stats"], other[card["key"]]["stats"], strict=True):
+            if mine["label"] in seen or mine["value"] is None or theirs["value"] is None:
+                continue
+            seen.add(mine["label"])
+            gaps.append((mine["value"] - theirs["value"], card["name"], mine, theirs))
+
+    def side(sign: int) -> list[dict[str, Any]]:
+        picked = sorted(
+            (g for g in gaps if sign * g[0] >= EDGE_MIN_GAP), key=lambda g: -sign * g[0]
+        )
+        return [
+            {
+                "label": mine["label"],
+                "card": name,
+                "gap": abs(gap),
+                "own": (mine if sign > 0 else theirs)["text"],
+                "other": (theirs if sign > 0 else mine)["text"],
+            }
+            for gap, name, mine, theirs in picked[:EDGE_COUNT]
+        ]
+
+    return {"first": side(1), "second": side(-1)}
+
+
+def compare_page(
+    tables: dict[str, pd.DataFrame], season: str, first_id: int, second_id: int
+) -> dict[str, Any]:
+    """Two team pages of the same season and their matchup edges."""
+    first = team_page(tables, season, first_id)
+    second = team_page(tables, season, second_id)
+    return {
+        "season": season,
+        "first": first,
+        "second": second,
+        "edges": matchup_edges(first, second),
+    }

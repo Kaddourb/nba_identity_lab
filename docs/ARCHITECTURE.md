@@ -86,7 +86,8 @@ later be deployed without the raw data. `nba_identity_lab/app/data.py` shapes on
 interactions (click a stat, Style DNA) run in the browser without reloading Streamlit.
 
 Navigation (`app/streamlit_app.py`): a **Teams** section with the Team page (`app/team.py`, default)
-and the League page (`app/league.py`); a **Players** section will be added later. The season and
+the League page (`app/league.py`) and the Compare page (`app/compare.py`, URL parameter `vs` for
+the second team); a **Players** section will be added later. The season and
 team live in the URL (`?season=2026-27&team=SAS`), so a page can link to another: clicking a team
 on the League page opens its team page. Shared helpers: `nba_identity_lab/app/ui.py`.
 

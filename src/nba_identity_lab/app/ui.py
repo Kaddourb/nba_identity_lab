@@ -42,19 +42,21 @@ def pick_season() -> str:
     return season
 
 
-def pick_team(season: str) -> int:
-    """Team picker (``team`` URL parameter, an abbreviation); default: best net rating."""
+def pick_team(season: str, param: str = "team", label: str = "Team", rank: int = 1) -> int:
+    """Team picker kept in the ``param`` URL parameter (an abbreviation). Default: the team
+    ranked ``rank`` on the overall rating (1 = best), so two pickers start on different teams."""
     teams = tables()["teams"]
     in_season = teams[teams["season"] == season].sort_values("name").reset_index(drop=True)
     abbreviations = list(in_season["abbreviation"])
-    wanted = st.query_params.get("team")
+    wanted = st.query_params.get(param)
     if wanted in abbreviations:
         index = abbreviations.index(wanted)
     else:
-        index = int(in_season["net_rating"].values.argmax())
+        order = in_season.sort_values(["overall", "net_rating"], ascending=False).index
+        index = int(order[min(rank, len(order)) - 1])
     names = dict(zip(in_season["abbreviation"], in_season["name"], strict=True))
     abbreviation = st.sidebar.selectbox(
-        "Team", abbreviations, index=index, format_func=names.__getitem__
+        label, abbreviations, index=index, format_func=names.__getitem__
     )
-    st.query_params["team"] = abbreviation
+    st.query_params[param] = abbreviation
     return int(in_season.loc[abbreviations.index(abbreviation), "team_id"])
