@@ -6,13 +6,18 @@ renders, so it can be tested without a browser.
 
 from __future__ import annotations
 
+import base64
+import io
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from PIL import Image
 
 from nba_identity_lab.methodology import Methodology
 
+LOGO_DIR = Path(__file__).parents[3] / "team_logos"
 TABLES = ("teams", "cards", "card_stats", "badges", "style_dna", "verdicts", "rating_weights")
 
 # Display only: card pictograms (48 x 48 line icons) and one-line explanations.
@@ -75,6 +80,31 @@ TEAM_COLORS = {
     "WAS": ("#002B5C", "#E31837"),
 }
 DEFAULT_COLORS = ("#1E2329", "#C4CED4")
+
+# Team emblems (original designs in team_logos/, scripts/make_team_logos.py): file per team.
+LOGO_FILES = {
+    "ATL": "hawks", "BOS": "celtics", "BKN": "nets", "CHA": "hornets", "CHI": "bulls",
+    "CLE": "cavaliers", "DAL": "mavericks", "DEN": "nuggets", "DET": "pistons",
+    "GSW": "warriors", "HOU": "rockets", "IND": "pacers", "LAC": "clippers", "LAL": "lakers",
+    "MEM": "grizzlies", "MIA": "heat", "MIL": "bucks", "MIN": "timberwolves", "NOP": "pelicans",
+    "NYK": "knicks", "OKC": "thunder", "ORL": "magic", "PHI": "76ers", "PHX": "suns",
+    "POR": "trailBlazers", "SAC": "kings", "SAS": "spurs", "TOR": "raptors", "UTA": "jazz",
+    "WAS": "wizards",
+}  # fmt: skip
+LOGO_PIXELS = 160  # embedded size: sharp at 2x for the 68-80 px emblems, ~10 KB each
+
+
+@lru_cache(maxsize=64)
+def logo(abbreviation: str, pixels: int = LOGO_PIXELS, directory: Path = LOGO_DIR) -> str | None:
+    """The team emblem as a PNG data URI (pages are embedded HTML: no file URLs), or None."""
+    stem = LOGO_FILES.get(abbreviation)
+    path = directory / f"{stem}.png" if stem else None
+    if path is None or not path.is_file():
+        return None
+    image = Image.open(path).convert("RGBA").resize((pixels, pixels), Image.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
 def load_tables(directory: Path) -> dict[str, pd.DataFrame]:
@@ -175,6 +205,7 @@ def team_page(tables: dict[str, pd.DataFrame], season: str, team_id: int) -> dic
             "date": pd.Timestamp(team["snapshot_date"]).strftime("%b %d, %Y"),
             "header": header,
             "circle": circle,
+            "logo": logo(team["abbreviation"]),
             "archetypes": [
                 _archetype(team, "offensive", "Offense"),
                 _archetype(team, "defensive", "Defense"),
@@ -242,6 +273,7 @@ def league_page(tables: dict[str, pd.DataFrame], season: str) -> dict[str, Any]:
                 "down": int((own["side"] == "low").sum()),
                 "header": header,
                 "circle": circle,
+                "logo": logo(team.abbreviation, pixels=64),  # 30 rows: keep the page light
             }
         )
     date = pd.Timestamp(teams["snapshot_date"].max()).strftime("%b %d, %Y")

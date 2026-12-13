@@ -50,7 +50,7 @@ function ranking() {
   const body = rows.map((r, i) => `<div class="grid row" data-team="${esc(r.abbr)}" title="Open the ${esc(r.name)} team page">
     <span class="cond" style="font-size:18px;color:#6F8099">${i + 1}</span>
     <span style="display:flex;align-items:center;gap:10px;min-width:0">
-      <span aria-hidden="true" class="cond" style="width:30px;height:30px;flex:none;border-radius:50%;background:${r.header};border:2px solid ${r.circle};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px">${esc(r.abbr)}</span>
+      ${r.logo ? `<img src="${r.logo}" alt="" aria-hidden="true" style="width:32px;height:32px;flex:none">` : `<span aria-hidden="true" class="cond" style="width:30px;height:30px;flex:none;border-radius:50%;background:${r.header};border:2px solid ${r.circle};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px">${esc(r.abbr)}</span>`}
       <span style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</span></span>
     <span style="font-size:14px;color:#C3CFE0;font-variant-numeric:tabular-nums">${r.w}–${r.l}</span>
     <span style="font-size:14px;font-weight:700;color:${r.net >= 0 ? '#4ADE80' : '#F87171'};font-variant-numeric:tabular-nums">${r.net > 0 ? '+' : ''}${r.net.toFixed(1)}</span>
