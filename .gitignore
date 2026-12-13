@@ -15,8 +15,8 @@ dist/
 .coverage
 htmlcov/
 
-# Data: raw NBA data is never committed
-data/
+# Data: raw NBA data is never committed (the app's computed tables in app/data are, decision #31)
+/data/
 *.log
 *.duckdb
 *.duckdb.wal
