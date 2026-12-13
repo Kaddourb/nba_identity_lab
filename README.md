@@ -2,8 +2,8 @@
 
 > Turning NBA team statistics into explainable play-style identities.
 
-**Status:** 🚧 Phase 3 (engine). The engine computes every team's scores, archetypes, badges and
-confidence levels. The app (phase 4) is next.
+**Status:** 🚧 Phase 4 (app). The engine computes every team's scores, archetypes, badges,
+confidence levels and card ratings; the Streamlit team page runs locally.
 
 ## What it is
 
@@ -47,8 +47,8 @@ so the project keeps two things apart:
 | 0 | Foundations: project skeleton, tooling, CI, documentation | ✅ |
 | 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | ✅ |
 | 2 | Methodology: metric catalog, normalization, the six dimensions ([METHODOLOGY.md](docs/METHODOLOGY.md)) | ✅ |
-| 3 | Engine: scores, confidence, archetypes and badges | ✅ (pending merge) |
-| 4 | App: Streamlit MVP (Current Identity, 2025-26 & 2026-27) | ⏳ |
+| 3 | Engine: scores, confidence, archetypes and badges | ✅ |
+| 4 | App: Streamlit MVP (Current Identity): team page with card ratings, then league, compare and methodology pages | 🚧 |
 | 5+ | Recent and Career modes, optional LLM narration | ⏳ |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).

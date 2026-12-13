@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14;color:#EAF0F7;font-family:Inter,system-ui,sans-serif}
+.cond{font-family:'Barlow Condensed',sans-serif;font-weight:800}
+.page{max-width:1280px;margin:0 auto;padding:4px 4px 24px;display:flex;flex-direction:column;gap:22px}
+.panel{border-radius:20px;padding:20px 22px;background:#0F1624;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:800;text-transform:uppercase}
+.lead{font-size:14px;line-height:1.6;color:#C3CFE0;margin:0;max-width:880px}
+.k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#6F8099}
+.note{font-size:12px;color:#6F8099}
+.chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const D = /*DATA*/;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KIND = { style: ['rgba(74,222,128,0.14)', '#4ADE80'], quality: ['rgba(232,199,102,0.16)', '#E8C766'], context: ['rgba(125,183,255,0.16)', '#7DB7FF'] };
+const chip = (label, kind) => `<span class="chip" style="background:${KIND[kind][0]};color:${KIND[kind][1]}">${esc(label)}</span>`;
+const AXIS = { TMP: 'pace', BAL: 'ball movement', PHY: 'physicality', '3PT': 'three-point volume', RIM: 'rim pressure', ISO: 'shot creation', PNT: 'paint protection', PRS: 'pressure' };
+
+function intro() {
+  const principles = [
+    ['Style ≠ quality', 'How a team plays and how well it plays are measured apart. A slow team is not a bad team.', '#4ADE80'],
+    ['Season-relative', 'Every number is compared with the same season only (percentiles, z-scores): eras are never mixed.', '#7DB7FF'],
+    ['Explainable', 'Every rating, archetype and badge can be traced back to the statistics and rules that produced it.', '#E8C766'],
+    ['Honest early on', 'Early in a season, unstable numbers are faded and the labels resting on them are marked provisional.', '#F87171'],
+  ];
+  return `<header style="display:flex;flex-direction:column;gap:14px">
+    <h1 class="cond" style="margin:0;font-size:52px;text-transform:uppercase;line-height:1">How it works</h1>
+    <p class="lead">NBA Identity Lab turns team statistics into an identity you can read: how a team plays, how well it plays, and what it is built around. Every number on every page comes from a rule written in the project's configuration, and can be traced back to the statistics it was computed from.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${principles.map(([t, x, c]) => `<div style="border-radius:16px;padding:14px 16px;background:#0F1624;border-top:3px solid ${c};display:flex;flex-direction:column;gap:6px"><span class="cond" style="font-size:20px;text-transform:uppercase">${t}</span><span style="font-size:13px;line-height:1.5;color:#9FB0C8">${x}</span></div>`).join('')}</div>
+  </header>`;
+}
+
+function dimensions() {
+  return `<section class="panel" aria-label="Dimensions"><h2>The six dimensions</h2>
+    <p class="lead">Each dimension answers one question. Its <b style="color:#4ADE80">style</b> statistics say how the team plays (neither good nor bad); its <b style="color:#E8C766">quality</b> statistics say how well. Team Structure is <b style="color:#7DB7FF">context</b>: it describes the roster, never rates it.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px">${D.dimensions.map((d) => `<div style="border-radius:16px;padding:14px 16px;background:#141E30;display:flex;flex-direction:column;gap:8px">
+      <span class="cond" style="font-size:21px;text-transform:uppercase">${esc(d.name)}</span><span style="font-size:13px;color:#9FB0C8;font-style:italic">${esc(d.question)}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:5px">${d.style.map((s) => chip(s, 'style')).join('')}${d.quality.map((s) => chip(s, 'quality')).join('')}${d.context.map((s) => chip(s, 'context')).join('')}</div></div>`).join('')}</div></section>`;
+}
+
+function cards() {
+  const SEG = ['#E8C766', '#D9B85A', '#C9A94F', '#B99A45', '#A98B3B', '#997D32'];
+  const rows = D.cards.map((c) => {
+    const rated = c.target !== null;
+    const segments = c.stats.map((s, i) => { const w = rated ? s.weight : 100 / c.stats.length;
+      return `<span title="${esc(s.label)}${rated ? ' ' + s.weight + '%' : ''}" class="cond" style="width:${w}%;background:${rated ? SEG[i] : '#7DB7FF'};color:#070B14;display:flex;align-items:center;justify-content:center;font-size:14px;border-right:2px solid #0F1624">${!rated || s.weight >= 8 ? esc(s.code) : ''}</span>`; }).join('');
+    const legend = c.stats.map((s) => esc(s.code + ' ' + s.label) + (rated ? ' ' + s.weight + '%' : '')).join(' · ');
+    return `<div style="display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:center;padding:8px 0;border-top:1px solid #1A2436">
+      <span style="display:flex;flex-direction:column;gap:2px"><span class="cond" style="font-size:20px;text-transform:uppercase">${esc(c.name)}</span>
+      <span style="font-size:12px;color:#6F8099">${rated ? 'Built on: ' + esc(c.target) : 'Context: no rating'}</span>
+      <span style="font-size:12px;color:#7FD1A6;font-weight:700">${rated && c.fit !== null ? 'R² ' + c.fit.toFixed(2) + ' (share of the target explained)' : 'Percentiles only (100 = most)'}</span></span>
+      <span style="display:flex;flex-direction:column;gap:6px"><span style="display:flex;height:30px;border-radius:8px;overflow:hidden">${segments}</span><span style="font-size:12px;color:#9FB0C8">${legend}</span></span></div>`;
+  }).join('');
+  return `<section class="panel" aria-label="Card ratings"><h2>Card ratings</h2>
+    <p class="lead">Each card is rated 1-99, where <b>60 is the league average</b> and 12 points is one standard deviation. The weight of each statistic is not chosen by hand: it comes from a regression of what the card produces (for example, fast-break points for Pace &amp; Transition) on its statistics, over ten seasons. Statistics weighing under 3% are left out. <b style="color:#E8C766">Gold</b> from 75, <b style="color:#C9D2DE">silver</b> from 65.</p>${rows}</section>`;
+}
+
+function rating() {
+  const r = D.rating, max = r.weights.length ? r.weights[0].weight : 1;
+  return `<section class="panel" aria-label="Overall team rating"><h2>Overall team rating</h2>
+    <p class="lead">The overall rating weighs every card statistic by <b>how much it went with winning over the three previous seasons</b> (a regularized regression, weights never negative). A team never influences its own weights, and the scale is fixed: nobody is forced to 99. Weights for ${esc(D.season)}${r.trained_on.length ? ', learned on ' + r.trained_on.map(esc).join(', ') : ''}:</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:6px 28px">${r.weights.map((w) => `<div style="display:grid;grid-template-columns:210px minmax(0,1fr) 40px;gap:10px;align-items:center"><span style="font-size:13px;font-weight:600">${esc(w.label)}</span><span style="height:10px;border-radius:5px;background:#1C2638"><span style="display:block;height:10px;border-radius:5px;width:${w.weight / max * 100}%;background:#E8C766"></span></span><span class="cond" style="font-size:18px;text-align:right">${w.weight}%</span></div>`).join('')}</div></section>`;
+}
+
+function archetypes() {
+  const off = D.archetypes.offensive, def = D.archetypes.defensive;
+  const cell = (v) => {
+    if (v === undefined) return '<span style="height:34px;border-radius:8px;background:#111A2A"></span>';
+    const a = Math.min(Math.abs(v - 50) / 50, 1), hi = v >= 50;
+    return `<span class="cond" style="height:34px;border-radius:8px;background:rgba(${hi ? '74,222,128' : '167,139,250'},${(0.15 + 0.7 * a).toFixed(2)});color:${a > 0.4 ? (hi ? '#06210F' : '#160B33') : '#EAF0F7'};display:flex;align-items:center;justify-content:center;font-size:17px">${v}</span>`;
+  };
+  const cols = `170px repeat(${off.axes.length},minmax(0,1fr)) 52px`;
+  const offense = off ? `<div style="flex:1.6 1 620px;min-width:0;display:flex;flex-direction:column;gap:4px">
+    <span class="k" style="margin-bottom:4px">Offense · target percentiles</span>
+    <div style="display:grid;grid-template-columns:${cols};gap:4px;font-size:11px;font-weight:700;letter-spacing:.08em;color:#6F8099"><span></span>${off.axes.map((a) => `<span style="text-align:center" title="${esc(AXIS[a] || a)}">${esc(a)}</span>`).join('')}<span style="text-align:right">SHARE</span></div>
+    ${off.profiles.map((p) => `<div title="${esc(p.description)}" style="display:grid;grid-template-columns:${cols};gap:4px;align-items:center"><span style="font-size:14px;font-weight:700">${esc(p.name)}</span>${off.axes.map((a) => cell(p.targets[a])).join('')}<span class="cond" style="font-size:18px;text-align:right;color:#9FB0C8">${p.share}%</span></div>`).join('')}
+    <span class="note" style="margin-top:6px">Green = high on the axis, purple = low, empty = not part of the profile. Balanced (every axis within ${off.band[0]}-${off.band[1]}): ${off.balanced || "< 1"}% of teams. Axes: ${off.axes.map((a) => a + ' ' + (AXIS[a] || a)).join(', ')}.</span></div>` : '';
+  const defense = def ? `<div style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:8px"><span class="k">Defense · two axes</span>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${def.profiles.map((p) => `<div title="${esc(p.description)}" style="border-radius:12px;padding:12px;background:#141E30;border:1px solid #24324A;display:flex;flex-direction:column;gap:4px;min-height:86px">
+      <span style="font-size:11px;color:#6F8099">${Object.entries(p.targets).map(([k, v]) => (v >= 50 ? 'high ' : 'low ') + (AXIS[k] || k)).join(' · ')}</span><span class="cond" style="font-size:19px;text-transform:uppercase">${esc(p.name)}</span><span style="font-size:12px;color:#9FB0C8">${p.share}% of teams</span></div>`).join('')}</div>
+    <span class="note">Balanced (both axes within ${def.band[0]}-${def.band[1]}): ${def.balanced || "< 1"}% of teams.</span></div>` : '';
+  return `<section class="panel" aria-label="Archetypes"><h2>Archetypes</h2>
+    <p class="lead">Each archetype is a <b>profile</b>: target percentiles on the style axes that define it. A team gets the closest profile, with a match score (100 = exactly on the profile) and the runner-up. <b>Balanced</b> is kept for teams with no marked trait. Archetypes read style only, never quality. Shares are over every season.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">${offense}${defense}</div></section>`;
+}
+
+function badgesAndConfidence() {
+  const color = { style: '#4ADE80', performance: '#E8C766', context: '#7DB7FF' };
+  const badges = D.badges.map((b) => `<div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid #1A2436">
+    <span style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:15px;font-weight:700;color:${color[b.kind]}">${esc(b.family)}</span><span class="note">top ${100 - b.high}% / bottom ${b.low}% of the season</span></span>
+    <span style="font-size:12px;line-height:1.6;color:#9FB0C8">${b.items.map((i) => esc(i[0] + ' / ' + i[1])).join(' · ')}</span></div>`).join('');
+  const c = D.confidence;
+  const levels = c ? [['High', 'r ≥ ' + c.high.toFixed(2), '#4ADE80'], ['Medium', c.medium.toFixed(2) + ' ≤ r < ' + c.high.toFixed(2), '#E8C766'], ['Low', 'r < ' + c.medium.toFixed(2) + ' · faded', '#F87171']]
+    .map(([l, r, col]) => `<div style="border-radius:12px;padding:12px;background:#141E30;border-left:4px solid ${col};display:flex;flex-direction:column;gap:4px"><span class="cond" style="font-size:20px;text-transform:uppercase">${l}</span><span style="font-size:12px;color:#9FB0C8">${r}</span></div>`).join('') : '';
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:22px">
+    <section class="panel" aria-label="Badges"><h2>Badges</h2>${badges}</section>
+    <section class="panel" aria-label="Confidence"><h2>Confidence</h2>
+      <p class="lead" style="font-size:13px">Early in a season, some statistics are not stable yet. For each statistic we measured, on past seasons, how well its value after 10, 20, 30 and 41 games predicts the end of the season. A team's confidence is read on that curve at its games played. Low-confidence numbers are faded, and labels resting on them are marked provisional (*).</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${levels}</div></section></div>`;
+}
+
+document.getElementById('page').innerHTML = intro() + dimensions() + cards() + rating() + archetypes() + badgesAndConfidence()
+  + '<div class="note">Statistics: NBA.com, regular season, 2015-16 to today. Every rule on this page is read from the project configuration, so the page always matches the engine.</div>';
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14;color:#EAF0F7;font-family:Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed',sans-serif;font-weight:800}
+.page{max-width:1280px;margin:0 auto;padding:4px 4px 24px;display:flex;flex-direction:column;gap:20px}
+.panel{border-radius:20px;padding:18px 20px;background:#0F1624;display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;text-transform:uppercase}
+.lift{transition:transform .15s ease,box-shadow .15s ease}.lift:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.45);z-index:3}
+.stat:hover{background:rgba(0,0,0,.12)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;flex:1.25 1 560px;min-width:0}
+@media (max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tip{display:none;position:absolute;right:0;bottom:22px;width:220px;padding:10px 12px;border-radius:10px;background:#EAF0F7;color:#0B0E13;border:1px solid #C8D3E0;white-space:normal;letter-spacing:0;text-transform:none;font-family:Inter,sans-serif;font-size:12px;font-weight:500;line-height:1.45;box-shadow:0 8px 22px rgba(0,0,0,.5);z-index:5;text-align:left}
+.info:hover+.tip,.info:focus+.tip{display:block}
+.has-tip{position:relative}.has-tip:hover>.tip,.has-tip:focus>.tip{display:block}.tip-left{left:0;right:auto}
+.chip-label{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const DATA = /*DATA*/;
+const state = { card: (DATA.cards.find((c) => c.rating !== null) || DATA.cards[0]).key, stat: 0, dna: false };
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Card colours by tier: [background, text, rule, chip background].
+const TIER = { gold: ['#E8C766', '#1E1606', '#B8962F', 'rgba(30,22,6,0.14)'], silver: ['#C9D2DE', '#101722', '#8E9AAB', 'rgba(16,23,34,0.12)'],
+  bronze: ['#C98B5A', '#22130A', '#94603A', 'rgba(34,19,10,0.14)'], none: ['#2A3447', '#EAF0F7', '#3A4660', 'rgba(255,255,255,0.12)'] };
+const RADAR = { gold: '#E8C766', silver: '#C9D2DE', bronze: '#E39A62', none: '#7DB7FF' };
+const BADGE_TINT = { performance: '#E8C766', weakness: '#F87171', style: '#4ADE80', context: '#7DB7FF' };
+const ord = (k) => k + ((k % 100 >= 11 && k % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[k % 10] || 'th'));
+
+// Overall team rating (decision #29): a tile in the tier colours of the cards.
+function overall(t) {
+  if (t.overall === null) return '';
+  const [bg, fg] = TIER[t.overall >= 75 ? 'gold' : t.overall >= 65 ? 'silver' : 'bronze'];
+  return `<div class="has-tip" tabindex="0" style="padding:8px 16px;border-radius:14px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px">
+    <span class="cond" style="font-size:38px;line-height:0.9">${t.overall}</span><span style="font-size:10px;font-weight:800;letter-spacing:0.12em">OVERALL · #${t.overall_rank}</span>
+    <span class="tip tip-left" role="tooltip" style="top:calc(100% + 8px);bottom:auto">Overall team rating: every card stat, weighted by how much it went with winning over the three previous seasons. 60 = league average; fixed scale, so nobody is forced to 99.</span></div>`;
+}
+
+function header() {
+  const t = DATA.team;
+  const chip = (label, value, detail) => `<div class="has-tip" tabindex="0" style="padding:10px 16px;border-radius:14px;background:rgba(255,255,255,0.1)"><div class="chip-label" style="color:rgba(255,255,255,0.72)">${esc(label)}</div><div class="cond" style="font-size:24px;text-transform:uppercase">${esc(value)}</div>${detail ? `<span class="tip tip-left" role="tooltip" style="top:calc(100% + 8px);bottom:auto">${esc(detail)}</span>` : ''}</div>`;
+  return `<header style="display:flex;flex-wrap:wrap;align-items:center;gap:18px;padding:18px 24px;border-radius:20px;background:${t.header}">
+    <div aria-hidden="true" class="cond" style="width:68px;height:68px;border-radius:50%;background:${t.circle};color:#111418;display:flex;align-items:center;justify-content:center;font-size:26px">${esc(t.abbreviation)}</div>
+    <div style="flex:1 1 240px"><h1 class="cond" style="margin:0;font-size:46px;text-transform:uppercase;line-height:1">${esc(t.name)}</h1>
+    <div style="margin-top:4px;font-size:13px;color:rgba(255,255,255,0.75)">${esc(t.season)} · ${t.games} games · data ${esc(t.date)}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:stretch">${overall(t)}${t.archetypes.map((a) => chip(a.family, a.name || 'Balanced', a.detail)).join('')}${chip('Record · Net', t.record + ' · ' + t.net)}</div>
+  </header>`;
+}
+
+function card(c) {
+  const tier = c.rating === null ? 'none' : c.tier;
+  const [bg, fg, rule, chipBg] = TIER[tier];
+  const selected = !state.dna && state.card === c.key;
+  const stats = c.stats.map((s, i) => {
+    const on = selected && state.stat === i;
+    return `<button class="stat" data-card="${c.key}" data-stat="${i}" aria-pressed="${on}" aria-label="${esc(s.label + ' ' + s.value)}" style="border:none;border-radius:8px;background:${on ? 'rgba(0,0,0,0.18)' : 'transparent'};color:inherit;display:flex;align-items:baseline;gap:6px;padding:5px 6px;min-height:36px;text-align:left">
+      <span class="cond" style="font-size:22px;min-width:26px;opacity:${s.low ? 0.55 : 1}" title="${s.low ? 'Low confidence: too few games to be sure' : ''}">${s.value ?? '–'}</span><span style="font-size:12px;font-weight:800;letter-spacing:0.06em">${esc(s.code)}</span></button>`;
+  }).join('');
+  const chips = c.chips.map((b) => `<span class="has-tip" tabindex="0" style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap;background:${chipBg}">${esc(b.name)}<span class="tip tip-left" role="tooltip">${esc(b.desc)}</span></span>`).join('');
+  return `<article class="lift" style="position:relative;border-radius:18px;padding:14px 14px 12px;background:${bg};color:${fg};display:flex;flex-direction:column;gap:10px;outline:${selected ? '3px solid #7FD1A6' : 'none'};outline-offset:3px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;line-height:1"><span class="cond" style="font-size:48px">${c.rating ?? '–'}</span><span style="font-size:11px;font-weight:800;letter-spacing:0.12em">${c.rating === null ? 'CONTEXT' : 'RATING'}</span></div>
+      <svg viewBox="0 0 48 48" width="52" height="52" aria-hidden="true" fill="none" stroke="${fg}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${c.icon}"></path></svg>
+    </div>
+    <h2 class="cond" style="margin:0;font-size:22px;text-transform:uppercase;line-height:1">${esc(c.name)}</h2>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px;border-top:2px solid ${rule};padding-top:6px">${stats}</div>
+    <div style="margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;min-height:22px">
+      <div style="display:flex;flex-wrap:wrap;gap:4px;min-width:0">${chips}</div>
+      <span style="position:relative;flex:none"><button class="info" aria-label="About this card" style="width:16px;height:16px;border-radius:50%;border:1.5px solid ${fg};background:transparent;color:inherit;font-family:Georgia,serif;font-size:10px;opacity:0.75;font-weight:700;font-style:italic;line-height:1;padding:0;display:flex;align-items:center;justify-content:center">i</button><span class="tip" role="tooltip">${esc(c.about)}</span></span>
+    </div>
+  </article>`;
+}
+
+function radar() {
+  const cur = DATA.cards.find((c) => c.key === state.card) || DATA.cards[0];
+  const axesData = state.dna ? DATA.dna.map((d) => ({ code: d.code, value: d.value, label: d.label, text: ord(d.value) + ' percentile' })) : cur.stats;
+  const hi = state.dna ? -1 : state.stat;
+  const n = axesData.length, CX = 200, CY = 200, R = 150;
+  const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const pt = (i, p) => { const r = R * Math.max(p ?? 0, 3) / 100; return [CX + r * Math.cos(ang(i)), CY + r * Math.sin(ang(i))]; };
+  const poly = (vals) => vals.map((p, i) => pt(i, p).map((v) => v.toFixed(1)).join(',')).join(' ');
+  const fill = state.dna ? '#4ADE80' : RADAR[cur.rating === null ? 'none' : cur.tier];
+  const ring = state.dna || cur.rating === null ? 50 : 60;
+  const axes = axesData.map((a, i) => {
+    const [px, py] = pt(i, a.value); const c = Math.cos(ang(i)), s = Math.sin(ang(i));
+    const on = i === hi;
+    return `<line x1="200" y1="200" x2="${(CX + R * c).toFixed(1)}" y2="${(CY + R * s).toFixed(1)}" stroke="#24324A" stroke-width="1"></line>
+      <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${on ? 10 : 6}" fill="${on ? '#FFFFFF' : fill}" stroke="#0F1624" stroke-width="3"></circle>
+      <text x="${(CX + (R + 22) * c).toFixed(1)}" y="${(CY + (R + 22) * s + 5).toFixed(1)}" text-anchor="${Math.abs(c) < 0.2 ? 'middle' : (c > 0 ? 'start' : 'end')}" fill="${on ? '#FFFFFF' : '#C3CFE0'}" font-size="15" font-weight="800" font-family="Barlow Condensed, sans-serif" letter-spacing="0.05em">${esc(a.code)} ${a.value ?? '–'}</text>`;
+  }).join('');
+  const f = state.dna ? null : cur.stats[state.stat];
+  const focus = f
+    ? { value: f.value ?? '–', label: f.label, text: f.text + (f.low ? ' · low confidence' : '') + ' · ' + (f.weight !== null ? 'weight ' + f.weight + '% of the ' + cur.name + ' rating' : 'context percentile') }
+    : { value: DATA.dna.length, label: 'Style axes', text: 'Season percentiles · click a card stat to zoom in' };
+  return `<section class="panel" aria-label="Radar">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+      <h2>${esc(state.dna ? 'Style DNA' : cur.name)}</h2>
+      <button id="dna" aria-pressed="${state.dna}" style="min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #2C3A52;background:${state.dna ? '#1D3B2B' : '#141E30'};color:#EAF0F7;font-size:13px;font-weight:700">Style DNA</button>
+    </div>
+    <svg viewBox="-80 -10 560 420" role="img" aria-label="Radar of ${esc(state.dna ? 'eight style percentiles' : cur.name + ' stats')}" style="width:100%">
+      ${[25, 50, 75, 100].map((p) => `<polygon points="${poly(axesData.map(() => p))}" fill="none" stroke="#24324A" stroke-width="1"></polygon>`).join('')}
+      <polygon points="${poly(axesData.map(() => ring))}" fill="none" stroke="#5C6B85" stroke-width="1.5" stroke-dasharray="5 5"></polygon>
+      <polygon points="${poly(axesData.map((a) => a.value))}" fill="${fill}" fill-opacity="0.28" stroke="${fill}" stroke-width="3" stroke-linejoin="round"></polygon>
+      ${axes}
+    </svg>
+    <div style="border-radius:14px;padding:14px 16px;background:#0A101B;display:flex;align-items:center;gap:14px">
+      <span class="cond" style="font-size:44px;color:${fill};min-width:56px">${focus.value}</span>
+      <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">${esc(focus.label)}</span><span style="font-size:13px;color:#9FB0C8">${esc(focus.text)}</span></span>
+    </div>
+  </section>`;
+}
+
+function badges() {
+  if (!DATA.badges.length) return `<section class="panel" aria-label="Badges"><h2>Badges</h2><div style="font-size:14px;color:#9FB0C8">No badge this season: no score in the league extremes.</div></section>`;
+  const tiles = DATA.badges.map((b, i) => {
+    const on = b.card === 'dna' ? state.dna : !state.dna && state.card === b.card;
+    const weak = b.kind === 'performance' && b.side === 'low';
+    const family = b.kind === 'performance' ? (weak ? 'Weakness · quality' : 'Strength · quality') : b.kind === 'context' ? 'Roster context' : 'Style trait';
+    return `<button class="lift has-tip badge" data-badge="${i}" aria-pressed="${on}" style="min-height:58px;border-radius:14px;border:1px solid ${on ? '#7FD1A6' : '#24324A'};background:#141E30;color:#EAF0F7;display:flex;align-items:center;gap:10px;padding:8px 10px;text-align:left">
+      <span aria-hidden="true" class="cond" style="width:38px;height:38px;flex:none;border-radius:11px;background:${BADGE_TINT[weak ? 'weakness' : b.kind]};color:#070B14;display:flex;align-items:center;justify-content:center;font-size:18px">${b.value}</span>
+      <span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:13px;font-weight:700;line-height:1.15">${esc(b.name)}${b.provisional ? ' <span title="Rests on a low-confidence score">*</span>' : ''}</span><span style="font-size:11px;color:#9FB0C8">${family}</span></span>
+      <span class="tip tip-left" role="tooltip" style="bottom:64px">${esc(b.desc)} ${esc(b.ordinal)} percentile.${b.provisional ? ' Provisional: rests on a low-confidence score.' : ''}</span>
+    </button>`;
+  }).join('');
+  return `<section class="panel" aria-label="Badges"><h2>Badges</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${tiles}</div></section>`;
+}
+
+function verdicts() {
+  const block = (title, items, color, flip, empty) => `<section class="panel" aria-label="${title}">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span aria-hidden="true" style="width:40px;height:40px;border-radius:12px;background:${color};display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#070B14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><g transform="${flip}"><path d="M7 21H4V11h3z M7 11l4-8c1.7 0 3 1.3 3 3v3h5.5c1.4 0 2.4 1.3 2 2.6l-2 7C19.2 20.4 18.3 21 17.3 21H7"></path></g></svg></span>
+      <h2>${title} <span style="color:${color}">${items.length}</span></h2>
+    </div>
+    ${items.map((i) => `<div title="${i.low ? 'Low confidence: too few games to be sure' : ''}" style="display:grid;grid-template-columns:minmax(120px,190px) 90px minmax(0,1fr) 44px;gap:12px;align-items:center;opacity:${i.low ? 0.45 : 1}">
+      <span style="font-size:14px;font-weight:600">${esc(i.name)}</span>
+      <span style="font-size:14px;font-weight:700;color:#C3CFE0;font-variant-numeric:tabular-nums">${esc(i.value)}</span>
+      <span style="height:12px;border-radius:6px;background:#1C2638;display:block"><span style="height:12px;border-radius:6px;width:${Math.max(i.width, 3)}%;background:${color};display:block"></span></span>
+      <span class="cond" style="font-size:22px;text-align:right">#${i.rank}</span></div>`).join('')}
+    ${items.length ? '' : `<div style="font-size:14px;color:#9FB0C8">${empty}</div>`}
+    ${items.some((i) => i.low) ? '<div style="font-size:12px;color:#7F8EA6">Faded: low confidence, too few games played to be sure.</div>' : ''}
+  </section>`;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px">
+    ${block('Does well', DATA.verdicts.good, '#4ADE80', '', 'No quality stat in the league top 5')}
+    ${block('Struggles with', DATA.verdicts.bad, '#F87171', 'rotate(180 12 12)', 'No quality stat in the league bottom 5')}
+  </div>`;
+}
+
+function render() {
+  document.getElementById('page').innerHTML = header()
+    + `<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start"><section class="cards" aria-label="Dimension cards">${DATA.cards.map(card).join('')}</section>`
+    + `<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:20px">${radar()}</div></div>`
+    + badges() + verdicts();
+}
+
+document.addEventListener('click', (e) => {
+  const stat = e.target.closest('[data-stat]');
+  const badge = e.target.closest('[data-badge]');
+  if (stat) Object.assign(state, { card: stat.dataset.card, stat: Number(stat.dataset.stat), dna: false });
+  else if (e.target.closest('#dna')) state.dna = true;
+  else if (badge) {
+    const b = DATA.badges[Number(badge.dataset.badge)];
+    if (b.card === 'dna') state.dna = true; else Object.assign(state, { card: b.card, stat: 0, dna: false });
+  } else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

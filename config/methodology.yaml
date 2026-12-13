@@ -397,6 +397,77 @@ metrics:
     sign: 1
     source: {table: team_structure, column: bench_minutes_share}
 
+  # Metrics used by the card ratings only (decision #27): shown on the cards, not scored.
+  steals:
+    label: Steals
+    description: Steals per 100 possessions.
+    kind: style
+    sign: 1
+    source: {table: team_base, column: stl, per: 100_possessions}
+
+  secondary_assists:
+    label: Secondary assists
+    description: Passes leading to an assist ("hockey assists"), per 100 possessions (tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_passing, column: secondary_ast, per: 100_possessions}
+
+  contested_offensive_rebounds:
+    label: Contested offensive rebounds
+    description: Offensive rebounds grabbed with an opponent nearby, per 100 possessions (tracking).
+    kind: style
+    sign: 1
+    source: {table: tracking_rebounding, column: oreb_contest, per: 100_possessions}
+
+  two_point_pct:
+    label: Two-point %
+    description: Share of two-point attempts made.
+    kind: performance
+    sign: 1
+    source: {table: team_derived, column: two_point_pct}
+
+  three_point_pct:
+    label: Three-point %
+    description: Share of three-point attempts made.
+    kind: performance
+    sign: 1
+    source: {table: team_base, column: fg3_pct}
+
+  free_throw_pct:
+    label: Free-throw %
+    description: Share of free throws made.
+    kind: performance
+    sign: 1
+    source: {table: team_base, column: ft_pct}
+
+  free_throw_points_per_fga:
+    label: Free-throw points per shot
+    description: Free throws made per field-goal attempt (a four-factors measure).
+    kind: performance
+    sign: 1
+    source: {table: team_derived, column: free_throw_points_per_fga}
+
+  opp_two_point_pct:
+    label: Opponent two-point %
+    description: Share of opponents' two-point attempts made.
+    kind: performance
+    sign: -1  # lower is better
+    source: {table: team_derived, column: opp_two_point_pct}
+
+  opp_three_point_pct:
+    label: Opponent three-point %
+    description: Share of opponents' three-point attempts made.
+    kind: performance
+    sign: -1  # lower is better
+    source: {table: team_opponent, column: opp_fg3_pct}
+
+  opp_free_throw_points_per_fga:
+    label: Opponent free-throw points per shot
+    description: Opponents' free throws made per field-goal attempt.
+    kind: performance
+    sign: -1  # lower is better
+    source: {table: team_derived, column: opp_free_throw_points_per_fga}
+
 dimensions:
   pace_transition:
     label: Pace & Transition
@@ -523,69 +594,92 @@ dimensions:
       - bench_minutes_share    # r = 0.95 with rotation depth
 
 # ---------------------------------------------------------------------------------------------
-# Archetypes (decisions #23, #24). Explicit rules on percentiles within the season, applied in
-# order: the first rule whose conditions all hold gives the archetype, else the fallback.
-# Archetypes read STYLE only (scores or style metrics): never performance, never context.
+# Archetypes (decisions #23, #30). Each archetype is a profile: target percentiles on the style
+# axes that define it. A team gets the closest profile (root-mean-square distance on that
+# profile's axes; match = 100 - distance), unless every axis of the family lies inside
+# `neutral_band`: no marked trait, the fallback. Profiles come from an exploration of the
+# 2016-17 to 2026-27 style percentiles (k-means, 7 offensive families), then named and rounded.
+# Archetypes read STYLE only: never performance, never context.
 # ---------------------------------------------------------------------------------------------
 archetypes:
   offensive:
     label: Offensive archetype
     fallback: Balanced
-    rules:
-      # How the team creates comes first: it is the most structuring trait of an offense
-      # (ball movement and one-on-one creation are opposed, r = -0.63).
+    neutral_band: [30, 70]
+    axes:
+      - pace_transition.style
+      - ball_movement.style
+      - physicality_rebounding.style
+      - offensive_identity.three_point_volume
+      - offensive_identity.rim_pressure
+      - offensive_identity.shot_creation
+    profiles:
+      - name: Bully Ball
+        description: Physical and inside-out; lives at the rim, rarely shoots threes.
+        targets:
+          physicality_rebounding.style: 80
+          offensive_identity.rim_pressure: 80
+          offensive_identity.three_point_volume: 20
+      - name: Run & Move
+        description: Plays fast and moves the ball; shots come from the system, not one-on-one.
+        targets:
+          pace_transition.style: 80
+          ball_movement.style: 78
+          offensive_identity.shot_creation: 20
+          physicality_rebounding.style: 25
       - name: Heliocentric
-        description: One-on-one creation drives the offense; the ball sticks.
-        all:
-          - {score: offensive_identity.shot_creation, min: 65}
-          - {score: ball_movement.style, max: 40}
-      - name: Motion Offense
-        description: The ball moves; shots come from the system, not from one-on-one.
-        all:
-          - {score: ball_movement.style, min: 65}
-          - {score: offensive_identity.shot_creation, max: 40}
-      - name: Pace & Space
-        description: Plays fast and lives behind the arc.
-        all:
-          - {score: pace_transition.style, min: 65}
-          - {score: offensive_identity.three_point_volume, min: 65}
-      - name: Three-Point Barrage
-        description: Takes one of the league's largest shares of shots from three.
-        all:
-          - {score: offensive_identity.three_point_volume, min: 80}
-      - name: Rim Attackers
-        description: Takes one of the league's largest shares of shots at the rim.
-        all:
-          - {score: offensive_identity.rim_pressure, min: 75}
+        description: The ball sticks with its creators; slow, physical one-on-one offense.
+        targets:
+          ball_movement.style: 15
+          offensive_identity.shot_creation: 80
+          physicality_rebounding.style: 75
+          pace_transition.style: 30
+      - name: Five-Out Motion
+        description: Slow and patient; the ball moves around the arc for threes.
+        targets:
+          ball_movement.style: 70
+          offensive_identity.three_point_volume: 72
+          pace_transition.style: 25
+      - name: Pull-Up Shooters
+        description: Creators who shoot threes off the dribble; rarely attack the rim.
+        targets:
+          offensive_identity.shot_creation: 76
+          offensive_identity.three_point_volume: 76
+          offensive_identity.rim_pressure: 20
       - name: Mid-Range Maestros
-        description: Takes one of the league's largest shares of shots from mid-range.
-        all:
-          - {metric: midrange_rate, min: 80}
+        description: "Few threes and few rim attempts: the shots come from mid-range."
+        targets:
+          offensive_identity.three_point_volume: 15
+          offensive_identity.rim_pressure: 30
+          offensive_identity.shot_creation: 60
+      - name: Downhill Attack
+        description: Plays fast and attacks the rim off one-on-one creation.
+        targets:
+          pace_transition.style: 80
+          offensive_identity.rim_pressure: 75
+          offensive_identity.shot_creation: 65
+          ball_movement.style: 25
 
   defensive:
     label: Defensive archetype
     fallback: Balanced
-    rules:
+    neutral_band: [35, 65]
+    axes:
+      - defensive_identity.shot_profile_allowed
+      - defensive_identity.pressure
+    profiles:
       - name: Swarming Paint
         description: Protects the paint and takes risks to force turnovers.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, min: 60}
-          - {score: defensive_identity.pressure, min: 60}
+        targets: {defensive_identity.shot_profile_allowed: 75, defensive_identity.pressure: 75}
       - name: Drop & Contain
         description: Protects the paint and stays disciplined.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, min: 60}
-          - {score: defensive_identity.pressure, max: 40}
+        targets: {defensive_identity.shot_profile_allowed: 75, defensive_identity.pressure: 25}
       - name: Perimeter Havoc
         description: Runs shooters off the line and takes risks to force turnovers.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, max: 40}
-          - {score: defensive_identity.pressure, min: 60}
+        targets: {defensive_identity.shot_profile_allowed: 25, defensive_identity.pressure: 75}
       - name: Stay-Home Perimeter
         description: Runs shooters off the line and stays disciplined.
-        all:
-          - {score: defensive_identity.shot_profile_allowed, max: 40}
-          - {score: defensive_identity.pressure, max: 40}
+        targets: {defensive_identity.shot_profile_allowed: 25, defensive_identity.pressure: 25}
 
 # ---------------------------------------------------------------------------------------------
 # Badges (decisions #23, #24): a badge when a score is at either extreme of its season.
@@ -640,3 +734,100 @@ badges:
 confidence:
   high: 0.85
   medium: 0.70
+
+# ---------------------------------------------------------------------------------------------
+# Cards (decision #27): the app's display layer. A rated card's weights come from a
+# non-negative regression of the card's production target on its stats (within-season z-scores,
+# 2016-17 to 2025-26), estimated by scripts/estimate_card_weights.py. Stats under `min_weight`
+# are dropped. `direction` is the card's reading of a stat (1 = more is better for the card).
+# Stat rating and card rating = center + spread x z, bounded to [1, 99]; the card composite is
+# re-standardized within the season first. `label` renames a stat on the card when its direction
+# changes its meaning (Fouls avoided). A card shows the badges of its `dimension`. The context card has no rating: its stats are shown
+# as percentiles, `direction: -1` showing 100 - percentile (Youth instead of age).
+# ---------------------------------------------------------------------------------------------
+cards:
+  center: 60
+  spread: 12
+  min_weight: 0.03
+  tiers: {gold: 75, silver: 65}
+  items:
+    pace_transition:
+      dimension: pace_transition
+      label: Pace & Transition
+      target: Fast-break points per game
+      fit: 0.7  # R², scripts/estimate_card_weights.py
+      stats:
+        - {metric: transition_frequency, code: TRN, weight: 0.56}
+        - {metric: transition_ppp, code: TEF, weight: 0.17}
+        - {metric: pace, code: PAC, weight: 0.14}
+        - {metric: steals, code: STL, weight: 0.14}
+    passing:
+      dimension: ball_movement
+      label: Passing
+      target: Assist points created per 100 possessions
+      fit: 0.94  # R², scripts/estimate_card_weights.py
+      stats:
+        - {metric: assists_per_pass, code: APP, weight: 0.45}
+        - {metric: passes, code: PAS, weight: 0.40}
+        - {metric: potential_assists, code: POT, weight: 0.11}
+        - {metric: secondary_assists, code: 2ND, weight: 0.04}
+    physicality:
+      dimension: physicality_rebounding
+      label: Physical
+      target: Net second-chance and free-throw points per 100 possessions
+      fit: 0.85  # R², scripts/estimate_card_weights.py
+      stats:
+        - {metric: free_throw_rate, code: FTD, label: Free throws drawn, weight: 0.23}
+        - {metric: fouls_allowed_rate, code: FAV, label: Fouls avoided, direction: -1, weight: 0.22}
+        - {metric: offensive_rebound_rate, code: ORB, weight: 0.19}
+        - {metric: defensive_rebound_rate, code: DRB, weight: 0.16}
+        - {metric: free_throw_pct, code: FT%, weight: 0.10}
+        - {metric: contested_offensive_rebounds, code: CON, weight: 0.10}
+    offense:
+      dimension: offensive_identity
+      label: Offense
+      target: Offensive rating
+      fit: 0.95  # R², scripts/estimate_card_weights.py
+      stats:
+        - {metric: two_point_pct, code: 2PT, weight: 0.26}
+        - {metric: offensive_rebound_rate, code: ORB, weight: 0.21}
+        - {metric: turnover_rate, code: SEC, label: Ball security, direction: -1, weight: 0.20}
+        - {metric: three_point_pct, code: 3PT, weight: 0.19}
+        - {metric: free_throw_points_per_fga, code: FTP, weight: 0.09}
+        - {metric: three_point_rate, code: 3PA, weight: 0.05}
+    defense:
+      dimension: defensive_identity
+      label: Defense
+      target: Defensive rating (lower is better)
+      fit: 0.97  # R², scripts/estimate_card_weights.py
+      stats:
+        - {metric: opp_two_point_pct, code: O2P, direction: -1, weight: 0.30}
+        - {metric: forced_turnovers, code: TOV, weight: 0.26}
+        - {metric: opp_three_point_pct, code: O3P, direction: -1, weight: 0.19}
+        - {metric: defensive_rebound_rate, code: DRB, weight: 0.17}
+        - {metric: opp_free_throw_points_per_fga, code: OFT, direction: -1, weight: 0.08}
+    roster:
+      dimension: team_structure
+      label: Roster
+      stats:
+        - {metric: usage_concentration, code: STR}
+        - {metric: minutes_weighted_age, code: YTH, label: Youth, direction: -1}
+        - {metric: continuity, code: CON}
+        - {metric: top2_shot_share, code: TOP}
+        - {metric: rotation_depth, code: DEP}
+        - {metric: bench_minutes_share, code: BEN}
+
+# ---------------------------------------------------------------------------------------------
+# Team rating (decision #29): one overall number in the team page header. Every stat of the rated
+# cards (read in its card's direction) is weighted by how much it went with winning over the
+# `window` seasons BEFORE the rated season (non-negative ridge regression of the within-season
+# win% z-score), so a team never weighs its own season. Rating = center + spread x composite /
+# the composite's standard deviation over the `reference` seasons: a fixed scale, not
+# re-standardized every season, so no team is forced to 99.
+# ---------------------------------------------------------------------------------------------
+team_rating:
+  window: 3
+  ridge: 20
+  center: 60
+  spread: 12
+  reference: ["2016-17", "2025-26"]

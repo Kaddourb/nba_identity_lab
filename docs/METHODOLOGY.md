@@ -238,36 +238,41 @@ a veteran, stable roster (29.2 years, 81% continuity) that still shares the ball
 
 ## Archetypes and badges
 
-Labels come from **explicit rules** in `config/methodology.yaml`, applied to percentiles within the
-season (decisions #5, #23, #24). Exploratory clustering showed four natural families on offense and
-four on defense; it only inspired the rules, it never assigns a label. Archetypes read **style
-only**: the YAML refuses a rule on a performance or context score.
+Labels come from `config/methodology.yaml`, applied to percentiles within the season (decisions
+#5, #23, #30). Archetypes read **style only**: the YAML refuses an axis that is a performance or
+context score.
 
 ### Archetypes
 
-Each team gets an **offensive** and a **defensive** archetype. Rules are applied in order; the first
-whose conditions all hold wins, else **Balanced**. Shares are over 2016-17 to 2025-26.
+Each team gets an **offensive** and a **defensive** archetype. Each archetype is a **profile**:
+target percentiles on the style axes that define it. A team gets the **closest profile**
+(root-mean-square gap on that profile's axes; *match* = 100 - gap) and the runner-up is kept.
+**Balanced** is only for teams with no marked trait: every axis of the family inside the neutral
+band (30-70 on offense, 35-65 on defense). The profiles come from an exploration of the 2016-17 to
+2026-27 style percentiles (k-means, seven offensive families), then named and rounded; the
+clustering never assigns a label itself. Shares are over 2015-16 to 2026-27.
 
-| Offensive archetype | Rule (percentiles) | Share |
+| Offensive archetype | Profile (target percentiles) | Share |
 |---|---|---|
-| Heliocentric | Shot creation >= 65 and Ball movement <= 40 | 25% |
-| Motion Offense | Ball movement >= 65 and Shot creation <= 40 | 25% |
-| Pace & Space | Pace & Transition >= 65 and Three-point volume >= 65 | 5% |
-| Three-Point Barrage | Three-point volume >= 80 | 6% |
-| Rim Attackers | Rim pressure >= 75 | 10% |
-| Mid-Range Maestros | Mid-range rate >= 80 | 10% |
-| Balanced | none of the above | 19% |
+| Bully Ball | Physicality 80, Rim pressure 80, Three-point volume 20 | 12% |
+| Run & Move | Pace 80, Ball movement 78, Shot creation 20, Physicality 25 | 19% |
+| Heliocentric | Ball movement 15, Shot creation 80, Physicality 75, Pace 30 | 10% |
+| Five-Out Motion | Ball movement 70, Three-point volume 72, Pace 25 | 18% |
+| Pull-Up Shooters | Shot creation 76, Three-point volume 76, Rim pressure 20 | 14% |
+| Mid-Range Maestros | Three-point volume 15, Rim pressure 30, Shot creation 60 | 17% |
+| Downhill Attack | Pace 80, Rim pressure 75, Shot creation 65, Ball movement 25 | 11% |
+| Balanced | every axis within 30-70 | < 1% |
 
-How a team creates comes first: it is the most structuring trait of an offense (ball movement and
-one-on-one creation are opposed, r = -0.63).
-
-| Defensive archetype | Rule (percentiles) | Share |
+| Defensive archetype | Profile (target percentiles) | Share |
 |---|---|---|
-| Swarming Paint | Shot profile allowed >= 60 and Pressure >= 60 | 17% |
-| Drop & Contain | Shot profile allowed >= 60 and Pressure <= 40 | 16% |
-| Perimeter Havoc | Shot profile allowed <= 40 and Pressure >= 60 | 16% |
-| Stay-Home Perimeter | Shot profile allowed <= 40 and Pressure <= 40 | 15% |
-| Balanced | in between | 36% |
+| Swarming Paint | Shot profile allowed 75, Pressure 75 | 24% |
+| Drop & Contain | Shot profile allowed 75, Pressure 25 | 23% |
+| Perimeter Havoc | Shot profile allowed 25, Pressure 75 | 23% |
+| Stay-Home Perimeter | Shot profile allowed 25, Pressure 25 | 23% |
+| Balanced | both axes within 35-65 | 7% |
+
+The median match is 84; no team is below 60. Example: Houston 2026-27 is *Bully Ball* (match 89:
+physicality 97 for a target of 80, rim pressure 72 for 80, three-point volume 14 for 20).
 
 ### Badges
 
@@ -277,9 +282,8 @@ one-on-one creation are opposed, r = -0.63).
 | **Strengths and weaknesses** | performance score >= 80th or <= 20th percentile | Elite / Struggling: Transition Offense, Passing Efficiency, Defensive Rebounding, Half-Court Offense, Defense |
 | **Roster context** | context indicator >= 85th or <= 15th percentile | Star-Driven / Egalitarian; Veteran Core / Young Roster; Stable Core / Reshuffled |
 
-Every archetype and badge is stored with the percentiles and thresholds that triggered it
-(`marts.archetypes.evidence`, `marts.badges`), e.g. *Heliocentric: shot creation = 79 (>= 65);
-ball movement = 14 (<= 40)*.
+Every archetype and badge is stored with the percentiles that produced it (`marts.archetypes`:
+match, runner-up, evidence; `marts.badges`: percentile and threshold).
 
 ## Confidence
 

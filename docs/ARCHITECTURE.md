@@ -69,10 +69,29 @@ nba-identity-lab dictionary  regenerate docs/DATA_DICTIONARY.md
 | `marts.reliability` | metric or score, cutoff | correlation between the value after N games and at season end (when cutoff data exists) |
 | `marts.noise_model_check` | cutoff | three-point rate reliability observed vs noise model, and the resulting noise inflation |
 | `marts.confidence` | team, current season, score | games played, interpolated reliability, level (high / medium / low) |
+| `marts.card_ratings` | team, season, card | team-page card rating (1-99), tier, rank in the season (decision #27) |
+| `marts.card_stats` | team, season, card, stat | weight, direction, z-score and the number shown on the card |
 
 Joining the three answers "why this score?": which metrics, with which weights, and the team's
 value on each. `extract.py` reads the metrics (per-100 normalization, filters, unreliable seasons),
 `scoring.py` computes z-scores, scores and percentiles, `marts.py` writes the tables.
+
+## App (phase 4)
+
+`nba-identity-lab export` (also run at the end of `build`) writes the app's display-ready tables to
+`data/app/*.parquet` (about 300 KB: teams, cards, card stats, badges, style DNA, verdicts).
+The Streamlit app (`app/streamlit_app.py`) reads only these files, never the warehouse, so it can
+later be deployed without the raw data. `nba_identity_lab/app/data.py` shapes one team page as JSON;
+`nba_identity_lab/app/team_page.html` renders it (cards, radar, badges, verdicts) in an embedded page, so the
+interactions (click a stat, Style DNA) run in the browser without reloading Streamlit.
+
+Navigation (`app/streamlit_app.py`): a **Teams** section with the Team page (`app/team.py`, default)
+the League page (`app/league.py`) and the Compare page (`app/compare.py`, URL parameter `vs` for
+the second team); an **About** section with the Methodology page (`app/methodology.py`), generated
+from `config/methodology.yaml` and the exported rating weights so that it always matches the engine;
+a **Players** section will be added later. The season and
+team live in the URL (`?season=2026-27&team=SAS`), so a page can link to another: clicking a team
+on the League page opens its team page. Shared helpers: `nba_identity_lab/app/ui.py`.
 
 ## Exploring the data with Claude (MCP)
 
@@ -118,3 +137,4 @@ connection open, which would lock the file and block `build`.
 | Tracking `min` is player-minutes | ~19,700 per season (5 players x ~3,950) | Divide by 5 before comparing with team minutes |
 | Shortened seasons | 2019-20 (COVID suspension, 63-75 games) and 2020-21 (72 games) | Rates are comparable; totals are not. Relevant for calibration and Career mode |
 | `*_pct` columns that are not 0-1 shares | eFG% / TS% reach 1.5 on tiny player samples; `paint_touch_pts_pct` is points per touch; some TOV% are on 0-100 | Documented exceptions in `warehouse/checks.py`; small player samples need a minimum-minutes filter |
+| **Box-outs are 0 before 2017-18** | Every team has 0 box-outs in 2016-17 (hustle) | A within-season z-score is undefined for those seasons: box-out metrics are excluded from 2016-17 fits; box-outs are not used in card ratings |

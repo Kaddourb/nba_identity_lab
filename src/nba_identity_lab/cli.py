@@ -28,6 +28,7 @@ from nba_identity_lab.engine.reliability import (
     reliability_curves,
     validate_noise_model,
 )
+from nba_identity_lab.export import export_app_data
 from nba_identity_lab.ingestion.catalog import CATALOG, CATALOG_BY_NAME
 from nba_identity_lab.ingestion.client import NbaStatsClient
 from nba_identity_lab.ingestion.cutoffs import (
@@ -72,6 +73,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("build", help="rebuild the warehouse and compute the team profiles")
     sub.add_parser("check", help="run data-quality checks")
     sub.add_parser("dictionary", help="regenerate docs/DATA_DICTIONARY.md")
+    sub.add_parser("export", help="write the tables the Streamlit app reads (data/app)")
     return parser
 
 
@@ -141,6 +143,15 @@ def _build_reliability(paths: Paths, config: PipelineConfig, methodology: Method
     print(f"  marts.reliability: {len(curves)} rows (cutoffs: {sorted(cutoffs)} games)")
 
 
+def _export(paths: Paths, methodology: Methodology) -> int:
+    with duckdb.connect(str(paths.warehouse), read_only=True) as con:
+        counts = export_app_data(con, methodology, paths.app_data_dir)
+    for table, rows in counts.items():
+        print(f"  app/{table}: {rows} rows")
+    print(f"App data written to {paths.app_data_dir}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command is None:
@@ -190,7 +201,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"No data yet for: {', '.join(build.missing)}")
         _build_reliability(paths, config, methodology)
         print(f"Warehouse written to {paths.warehouse}")
-        return 0
+        return _export(paths, methodology)
+
+    if args.command == "export":
+        return _export(paths, load_methodology(paths.methodology))
 
     with duckdb.connect(str(paths.warehouse), read_only=True) as con:
         if args.command == "check":

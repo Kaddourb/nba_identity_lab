@@ -1,6 +1,7 @@
-"""Archetypes and badges: explicit rules from the methodology applied to percentiles.
+"""Archetypes and badges from the methodology, applied to percentiles within the season.
 
-Every label carries its evidence: the percentiles that triggered it and the thresholds they met.
+Archetypes: the closest style profile (decision #30). Badges: thresholds on a score.
+Every label carries its evidence: the percentiles that produced it and what they were compared to.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ import math
 
 import pandas as pd
 
-from nba_identity_lab.methodology import Condition, Methodology
+from nba_identity_lab.methodology import Methodology
 
 TEAM_KEYS = ["season", "team_id"]
 
@@ -29,52 +30,77 @@ def percentiles(scores: pd.DataFrame, values: pd.DataFrame) -> pd.DataFrame:
     ).reset_index()
 
 
-def _holds(cond: Condition, pct: float) -> bool:
-    if pct is None or math.isnan(pct):
-        return False
-    if cond.min is not None and pct < cond.min:
-        return False
-    return not (cond.max is not None and pct > cond.max)
-
-
-def _describe(cond: Condition, pct: float) -> str:
-    bounds = []
-    if cond.min is not None:
-        bounds.append(f">= {cond.min:g}")
-    if cond.max is not None:
-        bounds.append(f"<= {cond.max:g}")
-    return f"{cond.target} = {pct:.0f} ({' and '.join(bounds)})"
+def _distance(record: dict, targets: dict[str, float]) -> float:
+    """Root-mean-square gap between a team's percentiles and a profile's targets (NaN if any
+    input is missing)."""
+    gaps = [record.get(axis, math.nan) - target for axis, target in targets.items()]
+    return math.sqrt(sum(g * g for g in gaps) / len(gaps))
 
 
 def assign_archetypes(wide: pd.DataFrame, methodology: Methodology) -> pd.DataFrame:
-    """One row per team-season and family: archetype, rule order (0 = fallback), evidence."""
+    """One row per team-season and family: the closest profile (decision #30), its match
+    (100 - distance), the runner-up, and the evidence (percentile vs target on each axis)."""
     rows = []
     for record in wide.to_dict("records"):
         for family_name, family in methodology.archetypes.items():
-            archetype, order, evidence = family.fallback, 0, "no rule matched"
-            # The fallback rests on every rule having failed: all their inputs count.
-            targets = sorted({c.target for rule in family.rules for c in rule.all})
-            for index, rule in enumerate(family.rules, start=1):
-                pcts = [record.get(cond.target, float("nan")) for cond in rule.all]
-                if all(_holds(c, p) for c, p in zip(rule.all, pcts, strict=True)):
-                    archetype, order = rule.name, index
-                    targets = [c.target for c in rule.all]
-                    evidence = "; ".join(
-                        _describe(c, p) for c, p in zip(rule.all, pcts, strict=True)
+            values = [record.get(axis, math.nan) for axis in family.axes]
+            low, high = family.neutral_band
+            known = [v for v in values if not math.isnan(v)]
+            scored = [(_distance(record, p.targets), p) for p in family.profiles]
+            # Closest first; ties keep the configuration order (stable sort on distance only).
+            distances = sorted(
+                [(d, p) for d, p in scored if not math.isnan(d)], key=lambda pair: pair[0]
+            )
+            if not distances or all(low <= v <= high for v in known):
+                # No marked trait (or no input): the fallback rests on every axis.
+                evidence = (
+                    "; ".join(f"{a} = {v:.0f}" for a, v in zip(family.axes, values, strict=True))
+                    + f" (all within {low:g}-{high:g})"
+                    if distances
+                    else "missing inputs"
+                )
+                rows.append(
+                    (
+                        record["season"],
+                        record["team_id"],
+                        family_name,
+                        family.fallback,
+                        None,
+                        None,
+                        None,
+                        evidence,
+                        ",".join(family.axes),
                     )
-                    break
+                )
+                continue
+            (best_d, best), runner = distances[0], distances[1] if len(distances) > 1 else None
+            evidence = "; ".join(
+                f"{axis} = {record[axis]:.0f} (target {target:g})"
+                for axis, target in best.targets.items()
+            )
             rows.append(
                 (
                     record["season"],
                     record["team_id"],
                     family_name,
-                    archetype,
-                    order,
+                    best.name,
+                    round(100 - best_d, 1),
+                    runner[1].name if runner else None,
+                    round(100 - runner[0], 1) if runner else None,
                     evidence,
-                    ",".join(targets),
+                    ",".join(best.targets),
                 )
             )
-    columns = [*TEAM_KEYS, "family", "archetype", "rule_order", "evidence", "targets"]
+    columns = [
+        *TEAM_KEYS,
+        "family",
+        "archetype",
+        "match",
+        "runner_up",
+        "runner_up_match",
+        "evidence",
+        "targets",
+    ]
     return pd.DataFrame(rows, columns=columns)
 
 

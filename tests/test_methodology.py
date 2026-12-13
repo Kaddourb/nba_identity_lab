@@ -97,3 +97,43 @@ def test_identity_dimension_needs_performance(raw) -> None:
 
 def test_typos_in_keys_are_rejected(raw) -> None:
     invalid(raw, lambda d: d["metrics"]["pace"].update(wieght=1))
+
+
+def test_cards_scale_and_tiers() -> None:
+    cards = load_methodology(CONFIG).cards
+    assert cards is not None
+    assert cards.rating(0) == 60
+    assert cards.rating(10) == 99 and cards.rating(-10) == 1
+    assert [cards.tier(r) for r in (75, 74, 65, 64)] == ["gold", "silver", "silver", "bronze"]
+    assert not cards.items["roster"].rated
+    assert sum(cards.items["offense"].weights().values()) == pytest.approx(1)
+
+
+def test_rated_card_needs_every_weight(raw) -> None:
+    def drop_a_weight(d):
+        d["cards"]["items"]["offense"]["stats"][0].pop("weight")
+
+    invalid(raw, drop_a_weight)
+
+
+def test_card_rating_never_uses_context(raw) -> None:
+    def add_context(d):
+        d["cards"]["items"]["offense"]["stats"].append(
+            {"metric": "continuity", "code": "CON", "weight": 0.1}
+        )
+
+    invalid(raw, add_context)
+
+
+def test_card_weights_respect_min_weight(raw) -> None:
+    def tiny_weight(d):
+        d["cards"]["items"]["defense"]["stats"][-1]["weight"] = 0.001
+
+    invalid(raw, tiny_weight)
+
+
+def test_card_metric_must_exist(raw) -> None:
+    def unknown(d):
+        d["cards"]["items"]["passing"]["stats"][0]["metric"] = "nope"
+
+    invalid(raw, unknown)

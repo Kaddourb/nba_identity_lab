@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B14;color:#EAF0F7;font-family:Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed',sans-serif;font-weight:800}
+.page{max-width:1280px;margin:0 auto;padding:4px 4px 24px;display:flex;flex-direction:column;gap:20px}
+.panel{border-radius:20px;padding:18px 20px;background:#0F1624;display:flex;flex-direction:column;gap:10px;min-width:0}
+.panel h2{margin:0;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;text-transform:uppercase}
+.face{transition:background .12s ease}.face:hover{background:#141E30}
+.hint{font-size:12px;color:#6F8099}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr)}
+@media (max-width:900px){.duel{grid-template-columns:1fr}.duel>div{order:0 !important;border-radius:20px !important}.duel>.vs{padding:6px 0;background:transparent}}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const DATA = /*DATA*/;
+// Fixed comparison colours: team colours often clash (two greys) or vanish on the dark background.
+const COLOR = { first: '#7DB7FF', second: '#F59E0B' };
+const A = DATA.first, B = DATA.second;
+const rated = A.cards.filter((c) => c.rating !== null);
+const state = { card: (rated.find((c) => c.key === 'offense') || rated[0] || A.cards[0]).key };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tier = (r) => (r === null || r === undefined ? ['#2A3447', '#EAF0F7'] : r >= 75 ? ['#E8C766', '#1E1606'] : r >= 65 ? ['#C9D2DE', '#101722'] : ['#C98B5A', '#22130A']);
+const nick = (name) => name.split(' ').slice(-1)[0];
+
+function side(page, i) {
+  const t = page.team, color = i === 0 ? COLOR.first : COLOR.second;
+  const [bg, fg] = tier(t.overall);
+  const overall = t.overall === null ? '' : `<div style="padding:6px 12px;border-radius:12px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center"><span class="cond" style="font-size:30px;line-height:0.9">${t.overall}</span><span style="font-size:9px;font-weight:800;letter-spacing:0.12em">OVERALL</span></div>`;
+  return `<div style="order:${i === 0 ? 0 : 2};display:flex;flex-direction:${i === 0 ? 'row' : 'row-reverse'};align-items:center;gap:16px;padding:18px 22px;border-radius:${i === 0 ? '20px 0 0 20px' : '0 20px 20px 0'};background:${t.header};border-bottom:4px solid ${color};text-align:${i === 0 ? 'left' : 'right'}">
+    <div aria-hidden="true" class="cond" style="width:60px;height:60px;flex:none;border-radius:50%;background:${t.circle};color:#111418;display:flex;align-items:center;justify-content:center;font-size:22px">${esc(t.abbreviation)}</div>
+    <div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
+      <div class="cond" style="font-size:34px;text-transform:uppercase;line-height:1">${esc(t.name)}</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.75)">${esc(t.record)} · net ${esc(t.net)}</div>
+      <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.85)">${t.archetypes.map((a) => esc(a.name)).join(' · ')}</div>
+    </div>${overall}</div>`;
+}
+
+function faceOff() {
+  const SCALE = 30; // a 30-point gap fills one side of the bar
+  const rows = rated.map((c) => {
+    const b = B.cards.find((x) => x.key === c.key); const va = c.rating, vb = b ? b.rating : null;
+    if (vb === null) return '';
+    const d = va - vb, half = Math.min(Math.abs(d), SCALE) / SCALE * 50;
+    const chev = (k) => k.repeat(Math.abs(d) <= 5 ? 1 : Math.abs(d) <= 15 ? 2 : 3);
+    const label = d === 0 ? 'EVEN' : d > 0 ? chev('‹') + ' ' + d : Math.abs(d) + ' ' + chev('›');
+    const [aBg, aFg] = tier(va), [bBg, bFg] = tier(vb); const on = state.card === c.key;
+    const tile = (v, bg, fg) => `<span class="cond" style="height:44px;border-radius:10px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:26px">${v}</span>`;
+    return `<button class="face" data-card="${c.key}" aria-pressed="${on}" style="border:1px solid ${on ? '#7FD1A6' : '#1E2A3E'};border-radius:14px;background:${on ? '#16233A' : 'transparent'};color:#EAF0F7;display:flex;flex-direction:column;gap:6px;padding:10px 12px">
+      <span class="cond" style="font-size:17px;text-transform:uppercase;align-self:center;letter-spacing:0.04em">${esc(c.name)}</span>
+      <span style="display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:12px;align-items:center;width:100%">${tile(va, aBg, aFg)}
+        <span style="position:relative;height:30px;border-radius:8px;background:#1C2638">
+          <span style="position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#3A4C6B"></span>
+          <span style="position:absolute;top:4px;bottom:4px;left:${d >= 0 ? 50 - half : 50}%;width:${d === 0 ? 0 : Math.max(half, 1.5)}%;border-radius:6px;background:${d > 0 ? COLOR.first : COLOR.second}"></span>
+          <span class="cond" style="position:absolute;top:0;bottom:0;left:${d >= 0 ? 5 : 50}%;width:45%;padding:0 8px;box-sizing:border-box;display:flex;align-items:center;justify-content:${d > 0 ? 'flex-start' : d < 0 ? 'flex-end' : 'center'};font-size:18px;color:${d === 0 ? '#6F8099' : '#EAF0F7'}">${label}</span>
+        </span>${tile(vb, bBg, bFg)}</span></button>`;
+  }).join('');
+  return `<section class="panel" aria-label="Card face-off" style="flex:1.2 1 560px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Card face-off</h2><span class="hint">click a card to compare its stats</span></div>${rows}</section>`;
+}
+
+function dna() {
+  const n = A.dna.length, CX = 200, CY = 200, R = 150;
+  const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const pt = (i, p) => { const r = R * Math.max(p ?? 0, 3) / 100; return [CX + r * Math.cos(ang(i)), CY + r * Math.sin(ang(i))]; };
+  const poly = (vals) => vals.map((p, i) => pt(i, p).map((v) => v.toFixed(1)).join(',')).join(' ');
+  const value = (page, code) => (page.dna.find((d) => d.code === code) || {}).value;
+  const axes = A.dna.map((d, i) => { const c = Math.cos(ang(i)), s = Math.sin(ang(i));
+    return `<line x1="200" y1="200" x2="${(CX + R * c).toFixed(1)}" y2="${(CY + R * s).toFixed(1)}" stroke="#24324A" stroke-width="1"></line>
+      <text x="${(CX + (R + 20) * c).toFixed(1)}" y="${(CY + (R + 20) * s + 5).toFixed(1)}" text-anchor="${Math.abs(c) < 0.2 ? 'middle' : (c > 0 ? 'start' : 'end')}" fill="#C3CFE0" font-size="15" font-weight="800" font-family="Barlow Condensed, sans-serif" letter-spacing="0.05em">${esc(d.code)} ${d.value} · ${value(B, d.code) ?? '–'}</text>`; }).join('');
+  return `<section class="panel" aria-label="Style DNA" style="flex:1 1 440px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>Style DNA</h2>
+      <span style="display:flex;gap:14px;font-size:13px;font-weight:700"><span style="color:${COLOR.first}">● ${esc(A.team.abbreviation)}</span><span style="color:${COLOR.second}">● ${esc(B.team.abbreviation)}</span></span></div>
+    <svg viewBox="-80 -10 560 420" role="img" aria-label="Style DNA of both teams" style="width:100%">
+      ${[25, 50, 75, 100].map((p) => `<polygon points="${poly(A.dna.map(() => p))}" fill="none" stroke="#24324A" stroke-width="1"></polygon>`).join('')}
+      ${axes}
+      <polygon points="${poly(A.dna.map((d) => d.value))}" fill="${COLOR.first}" fill-opacity="0.22" stroke="${COLOR.first}" stroke-width="3" stroke-linejoin="round"></polygon>
+      <polygon points="${poly(A.dna.map((d) => value(B, d.code)))}" fill="${COLOR.second}" fill-opacity="0.22" stroke="${COLOR.second}" stroke-width="3" stroke-linejoin="round"></polygon>
+    </svg>
+    <div class="hint">Season percentiles of the eight style axes: how each team plays, not how well.</div></section>`;
+}
+
+function statByStat() {
+  const ca = A.cards.find((c) => c.key === state.card), cb = B.cards.find((c) => c.key === state.card);
+  const rows = ca.stats.map((s, i) => { const t = cb.stats[i];
+    const color = (v, w) => (v >= w ? '#EAF0F7' : '#6F8099');
+    return `<div style="display:grid;grid-template-columns:110px 40px minmax(0,1fr) minmax(150px,220px) minmax(0,1fr) 40px 110px;gap:12px;align-items:center">
+      <span style="font-size:13px;color:#C3CFE0;text-align:right;font-variant-numeric:tabular-nums">${esc(s.text)}</span>
+      <span class="cond" style="font-size:22px;text-align:right;color:${color(s.value, t.value)}">${s.value ?? '–'}</span>
+      <span style="height:10px;border-radius:5px;background:#1C2638;display:flex;justify-content:flex-end"><span style="height:10px;border-radius:5px;width:${s.value ?? 0}%;background:${COLOR.first}"></span></span>
+      <span style="display:flex;flex-direction:column;align-items:center"><span style="font-size:13px;font-weight:700;text-align:center">${esc(s.label)}</span><span style="font-size:11px;color:#6F8099">${esc(s.code)} · ${s.weight === null ? 'context percentile' : 'weight ' + s.weight + '%'}</span></span>
+      <span style="height:10px;border-radius:5px;background:#1C2638;display:flex"><span style="height:10px;border-radius:5px;width:${t.value ?? 0}%;background:${COLOR.second}"></span></span>
+      <span class="cond" style="font-size:22px;color:${color(t.value, s.value)}">${t.value ?? '–'}</span>
+      <span style="font-size:13px;color:#C3CFE0;font-variant-numeric:tabular-nums">${esc(t.text)}</span></div>`; }).join('');
+  return `<section class="panel" aria-label="Stat by stat"><h2>Stat by stat · ${esc(ca.name)}</h2>${rows}</section>`;
+}
+
+function edges() {
+  const col = (page, items, color) => `<div style="display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:2px solid ${color}"><span class="cond" style="width:30px;height:30px;border-radius:50%;background:${page.team.header};border:2px solid ${page.team.circle};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px">${esc(page.team.abbreviation)}</span><span class="cond" style="font-size:20px;text-transform:uppercase">Where the ${esc(nick(page.team.name))} have the edge</span></div>
+    ${items.map((i) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 58px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid #1A2436">
+      <span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;font-weight:700">${esc(i.label)}</span><span style="font-size:11px;color:#6F8099">${esc(i.card)}</span></span>
+      <span style="font-size:13px;font-variant-numeric:tabular-nums;text-align:right"><span style="font-weight:700">${esc(i.own)}</span><span style="color:#6F8099"> vs ${esc(i.other)}</span></span>
+      <span class="cond" style="font-size:22px;text-align:right;color:${color}">+${i.gap}</span></div>`).join('')}
+    ${items.length ? '' : '<div class="hint">No clear edge.</div>'}</div>`;
+  return `<section class="panel" aria-label="Matchup edges">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2>Matchup edges</h2><span class="hint">the biggest gaps between the two teams, every card stat (rating gap: 12 = one standard deviation)</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:24px">${col(A, DATA.edges.first, COLOR.first)}${col(B, DATA.edges.second, COLOR.second)}</div></section>`;
+}
+
+function render() {
+  document.getElementById('page').innerHTML = `<header class="duel">${side(A, 0)}<div class="vs" style="order:1;display:flex;align-items:center;justify-content:center;background:#0F1624"><span class="cond" style="font-size:26px;color:#6F8099">VS</span></div>${side(B, 1)}</header>`
+    + `<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">${faceOff()}${dna()}</div>`
+    + statByStat() + edges();
+}
+
+document.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-card]');
+  if (card) { state.card = card.dataset.card; render(); }
+});
+render();
+</script>
+</body>
+</html>
