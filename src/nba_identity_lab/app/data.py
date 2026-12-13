@@ -94,16 +94,27 @@ LOGO_FILES = {
 LOGO_PIXELS = 160  # embedded size: sharp at 2x for the 68-80 px emblems, ~10 KB each
 
 
-@lru_cache(maxsize=64)
 def logo(abbreviation: str, pixels: int = LOGO_PIXELS, directory: Path = LOGO_DIR) -> str | None:
-    """The team emblem as a PNG data URI (pages are embedded HTML: no file URLs), or None."""
+    """The team emblem as a PNG data URI (pages are embedded HTML: no file URLs), or None.
+
+    The cache key includes the file's modification time: a replaced logo file is picked up by
+    a running app without a restart."""
     stem = LOGO_FILES.get(abbreviation)
     path = directory / f"{stem}.png" if stem else None
     if path is None or not path.is_file():
         return None
-    image = Image.open(path).convert("RGBA").resize((pixels, pixels), Image.LANCZOS)
+    return _encode(str(path), path.stat().st_mtime_ns, pixels)
+
+
+@lru_cache(maxsize=128)
+def _encode(path: str, modified: int, pixels: int) -> str:
+    """Fit the image in a ``pixels`` square, keeping its proportions (logos are not all square)."""
+    image = Image.open(path).convert("RGBA")
+    image.thumbnail((pixels, pixels), Image.LANCZOS)
+    square = Image.new("RGBA", (pixels, pixels), (0, 0, 0, 0))
+    square.paste(image, ((pixels - image.width) // 2, (pixels - image.height) // 2))
     buffer = io.BytesIO()
-    image.save(buffer, format="PNG", optimize=True)
+    square.save(buffer, format="PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -272,3 +273,14 @@ def test_every_team_has_an_original_emblem(tmp_path) -> None:
     assert logo("SAS", pixels=64) != uri  # smaller version for the League page
     assert logo("XXX") is None
     assert logo("SAS", directory=tmp_path) is None  # missing file: the page falls back to text
+
+
+def test_a_replaced_logo_file_is_picked_up(tmp_path) -> None:
+    from PIL import Image
+
+    path = tmp_path / f"{LOGO_FILES['SAS']}.png"
+    Image.new("RGBA", (40, 20), (255, 0, 0, 255)).save(path)
+    first = logo("SAS", directory=tmp_path)
+    Image.new("RGBA", (40, 20), (0, 0, 255, 255)).save(path)
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
+    assert logo("SAS", directory=tmp_path) != first  # not served from a stale cache
