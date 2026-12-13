@@ -53,8 +53,9 @@ class Paths:
 
     @property
     def app_data_dir(self) -> Path:
-        """Display-ready tables read by the Streamlit app (``nba-identity-lab export``)."""
-        return self.data_dir / "app"
+        """Display-ready tables read by the Streamlit app (``nba-identity-lab export``). Computed
+        results only, committed so that the deployed app can read them (decision #31)."""
+        return self.root / "app" / "data"
 
     @property
     def methodology(self) -> Path:

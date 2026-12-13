@@ -73,7 +73,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("build", help="rebuild the warehouse and compute the team profiles")
     sub.add_parser("check", help="run data-quality checks")
     sub.add_parser("dictionary", help="regenerate docs/DATA_DICTIONARY.md")
-    sub.add_parser("export", help="write the tables the Streamlit app reads (data/app)")
+    sub.add_parser("export", help="write the tables the Streamlit app reads (app/data)")
     return parser
 
 

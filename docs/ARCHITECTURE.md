@@ -79,7 +79,9 @@ value on each. `extract.py` reads the metrics (per-100 normalization, filters, u
 ## App (phase 4)
 
 `nba-identity-lab export` (also run at the end of `build`) writes the app's display-ready tables to
-`data/app/*.parquet` (about 300 KB: teams, cards, card stats, badges, style DNA, verdicts).
+`app/data/*.parquet` (about 300 KB: teams, cards, card stats, badges, style DNA, verdicts, rating
+weights). These computed results are committed, unlike the raw data, so the deployed app can read
+them (decision #31); refresh them with `ingest`, `build` and a commit.
 The Streamlit app (`app/streamlit_app.py`) reads only these files, never the warehouse, so it can
 later be deployed without the raw data. `nba_identity_lab/app/data.py` shapes one team page as JSON;
 `nba_identity_lab/app/team_page.html` renders it (cards, radar, badges, verdicts) in an embedded page, so the

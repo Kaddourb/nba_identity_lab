@@ -2,8 +2,10 @@
 
 > Turning NBA team statistics into explainable play-style identities.
 
-**Status:** 🚧 Phase 4 (app). The engine computes every team's scores, archetypes, badges,
-confidence levels and card ratings; the Streamlit team page runs locally.
+**Status:** ✅ Phase 4 (app). Four pages: Team, League, Compare and Methodology, for every season
+since 2015-16. A players part comes next.
+
+**Live app:** coming soon on Streamlit Community Cloud.
 
 ## What it is
 
@@ -48,8 +50,8 @@ so the project keeps two things apart:
 | 1 | Data: ingestion, DuckDB warehouse, data dictionary, quality checks | ✅ |
 | 2 | Methodology: metric catalog, normalization, the six dimensions ([METHODOLOGY.md](docs/METHODOLOGY.md)) | ✅ |
 | 3 | Engine: scores, confidence, archetypes and badges | ✅ |
-| 4 | App: Streamlit MVP (Current Identity): team page with card ratings, then league, compare and methodology pages | 🚧 |
-| 5+ | Recent and Career modes, optional LLM narration | ⏳ |
+| 4 | App: Streamlit (Team, League, Compare, Methodology), overall team rating, archetypes by profile | ✅ |
+| 5+ | Players part, Recent and Career modes, optional LLM narration | ⏳ |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
 
@@ -66,13 +68,18 @@ uv run nba-identity-lab ingest       # download 2015-16 → current season (~40 
 uv run nba-identity-lab build        # build the warehouse and compute the team profiles
 uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
+
+uv run streamlit run app/streamlit_app.py   # the app, on http://localhost:8501
 ```
+
+The app needs no download: it reads the computed tables committed in `app/data/`.
 
 ## Data
 
 Statistics come from NBA.com through the community library
-[`nba_api`](https://github.com/swar/nba_api). Raw NBA data is **not** redistributed in this repository.
-It is downloaded locally into `data/`, which is ignored by Git.
+[`nba_api`](https://github.com/swar/nba_api). Raw NBA data is **not** redistributed in this repository:
+it is downloaded locally into `data/`, which is ignored by Git. Only the app's computed results
+(ratings, percentiles, badges; `app/data/`, about 300 KB) are committed (decision #31).
 
 Seasons 2015-16 to the current one, regular season only. See
 [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) for every table and column.
