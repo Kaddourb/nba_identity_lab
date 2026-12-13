@@ -21,6 +21,10 @@ archetypes, badges, strengths and weaknesses. See [README.md](README.md) for the
 - Talk to the user **in French**. Code, comments, docs, commit messages and the final product
   (app UI and all user-facing text) are in **English**.
 - **Never commit or push without the user's explicit authorization**, every time.
+  One standing exception, granted by the user on 2026-12-13 (decision #32): the scheduled data
+  refresh (`scripts/refresh_data.ps1`) may commit **only `app/data/`** on a `data/refresh-*`
+  branch, push that branch and open a pull request. It never merges, never pushes to `main`,
+  never touches any other file.
 - Before any operation that deletes data, significantly changes the project or affects the GitHub
   repository: explain what and why, then wait for agreement.
 - Never ask the user to write code or run technical steps Claude can do itself.
@@ -60,6 +64,7 @@ uv run nba-identity-lab check        # data-quality checks
 uv run nba-identity-lab dictionary   # regenerate docs/DATA_DICTIONARY.md
 uv run nba-identity-lab export       # app tables in app/data, committed (also run by build)
 uv run streamlit run app/streamlit_app.py  # the app, locally
+powershell -ExecutionPolicy Bypass -File scripts/refresh_data.ps1  # refresh + data PR (-NoPublish: local only)
 ```
 
 A full ingestion (12 seasons, ~900 requests) takes about 40 minutes and `ingest-cutoffs` (~1,760
