@@ -2,7 +2,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from nba_identity_lab.app.data import league_page, matchup_edges, methodology_page, team_page
+from nba_identity_lab.app.data import (
+    LOGO_FILES,
+    TEAM_COLORS,
+    league_page,
+    logo,
+    matchup_edges,
+    methodology_page,
+    team_page,
+)
 from nba_identity_lab.export import badge_description, format_value
 from nba_identity_lab.methodology import load_methodology
 
@@ -255,3 +263,12 @@ def test_methodology_page_reads_the_configuration() -> None:
     assert bully["targets"] == {"PHY": 80, "RIM": 80, "3PT": 20}
     assert next(p for p in offensive["profiles"] if p["name"] == "Run & Move")["share"] == 0
     assert offensive["profiles"][0]["share"] == 0 and "Motion Offense" not in offensive
+
+
+def test_every_team_has_an_original_emblem(tmp_path) -> None:
+    assert set(LOGO_FILES) == set(TEAM_COLORS)
+    uri = logo("SAS")
+    assert uri is not None and uri.startswith("data:image/png;base64,")
+    assert logo("SAS", pixels=64) != uri  # smaller version for the League page
+    assert logo("XXX") is None
+    assert logo("SAS", directory=tmp_path) is None  # missing file: the page falls back to text

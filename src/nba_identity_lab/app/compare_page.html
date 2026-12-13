@@ -35,7 +35,7 @@ function side(page, i) {
   const [bg, fg] = tier(t.overall);
   const overall = t.overall === null ? '' : `<div style="padding:6px 12px;border-radius:12px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center"><span class="cond" style="font-size:30px;line-height:0.9">${t.overall}</span><span style="font-size:9px;font-weight:800;letter-spacing:0.12em">OVERALL</span></div>`;
   return `<div style="order:${i === 0 ? 0 : 2};display:flex;flex-direction:${i === 0 ? 'row' : 'row-reverse'};align-items:center;gap:16px;padding:18px 22px;border-radius:${i === 0 ? '20px 0 0 20px' : '0 20px 20px 0'};background:${t.header};border-bottom:4px solid ${color};text-align:${i === 0 ? 'left' : 'right'}">
-    <div aria-hidden="true" class="cond" style="width:60px;height:60px;flex:none;border-radius:50%;background:${t.circle};color:#111418;display:flex;align-items:center;justify-content:center;font-size:22px">${esc(t.abbreviation)}</div>
+    ${t.logo ? `<img src="${t.logo}" alt="" aria-hidden="true" style="width:72px;height:72px;flex:none">` : `<div aria-hidden="true" class="cond" style="width:60px;height:60px;flex:none;border-radius:50%;background:${t.circle};color:#111418;display:flex;align-items:center;justify-content:center;font-size:22px">${esc(t.abbreviation)}</div>`}
     <div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
       <div class="cond" style="font-size:34px;text-transform:uppercase;line-height:1">${esc(t.name)}</div>
       <div style="font-size:13px;color:rgba(255,255,255,0.75)">${esc(t.record)} · net ${esc(t.net)}</div>
@@ -104,7 +104,7 @@ function statByStat() {
 
 function edges() {
   const col = (page, items, color) => `<div style="display:flex;flex-direction:column;gap:6px">
-    <div style="display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:2px solid ${color}"><span class="cond" style="width:30px;height:30px;border-radius:50%;background:${page.team.header};border:2px solid ${page.team.circle};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px">${esc(page.team.abbreviation)}</span><span class="cond" style="font-size:20px;text-transform:uppercase">Where the ${esc(nick(page.team.name))} have the edge</span></div>
+    <div style="display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:2px solid ${color}">${page.team.logo ? `<img src="${page.team.logo}" alt="" aria-hidden="true" style="width:32px;height:32px">` : `<span class="cond" style="width:30px;height:30px;border-radius:50%;background:${page.team.header};border:2px solid ${page.team.circle};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px">${esc(page.team.abbreviation)}</span>`}<span class="cond" style="font-size:20px;text-transform:uppercase">Where the ${esc(nick(page.team.name))} have the edge</span></div>
     ${items.map((i) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 58px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid #1A2436">
       <span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;font-weight:700">${esc(i.label)}</span><span style="font-size:11px;color:#6F8099">${esc(i.card)}</span></span>
       <span style="font-size:13px;font-variant-numeric:tabular-nums;text-align:right"><span style="font-weight:700">${esc(i.own)}</span><span style="color:#6F8099"> vs ${esc(i.other)}</span></span>
