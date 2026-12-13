@@ -27,6 +27,9 @@ navigation = st.navigation(
             st.Page(HERE / "league.py", title="League", url_path="league"),
             st.Page(HERE / "compare.py", title="Compare", url_path="compare"),
         ],
+        "About": [
+            st.Page(HERE / "methodology.py", title="Methodology", url_path="methodology"),
+        ],
     },
     position="top",
 )

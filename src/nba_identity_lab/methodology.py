@@ -249,6 +249,7 @@ class Card(_Strict):
     dimension: str  # the card shows the badges of this dimension
     label: str
     target: str | None = None
+    fit: float | None = Field(default=None, ge=0, le=1)  # R² of the weight model
     stats: list[CardStat] = Field(min_length=1)
 
     @property

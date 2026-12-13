@@ -755,6 +755,7 @@ cards:
       dimension: pace_transition
       label: Pace & Transition
       target: Fast-break points per game
+      fit: 0.7  # R², scripts/estimate_card_weights.py
       stats:
         - {metric: transition_frequency, code: TRN, weight: 0.56}
         - {metric: transition_ppp, code: TEF, weight: 0.17}
@@ -764,6 +765,7 @@ cards:
       dimension: ball_movement
       label: Passing
       target: Assist points created per 100 possessions
+      fit: 0.94  # R², scripts/estimate_card_weights.py
       stats:
         - {metric: assists_per_pass, code: APP, weight: 0.45}
         - {metric: passes, code: PAS, weight: 0.40}
@@ -773,6 +775,7 @@ cards:
       dimension: physicality_rebounding
       label: Physical
       target: Net second-chance and free-throw points per 100 possessions
+      fit: 0.85  # R², scripts/estimate_card_weights.py
       stats:
         - {metric: free_throw_rate, code: FTD, label: Free throws drawn, weight: 0.23}
         - {metric: fouls_allowed_rate, code: FAV, label: Fouls avoided, direction: -1, weight: 0.22}
@@ -784,6 +787,7 @@ cards:
       dimension: offensive_identity
       label: Offense
       target: Offensive rating
+      fit: 0.95  # R², scripts/estimate_card_weights.py
       stats:
         - {metric: two_point_pct, code: 2PT, weight: 0.26}
         - {metric: offensive_rebound_rate, code: ORB, weight: 0.21}
@@ -795,6 +799,7 @@ cards:
       dimension: defensive_identity
       label: Defense
       target: Defensive rating (lower is better)
+      fit: 0.97  # R², scripts/estimate_card_weights.py
       stats:
         - {metric: opp_two_point_pct, code: O2P, direction: -1, weight: 0.30}
         - {metric: forced_turnovers, code: TOV, weight: 0.26}

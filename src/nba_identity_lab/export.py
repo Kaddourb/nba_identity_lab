@@ -9,6 +9,7 @@ schema; this module only joins, labels and formats.
 * ``badges``: every badge with the card it belongs to and a generated description.
 * ``style_dna``: the eight style axes (style scores and facets) as season percentiles.
 * ``verdicts``: performance metrics in the league top 5 / bottom 5 (decision #28).
+* ``rating_weights``: per season, the stat weights of the overall team rating (decision #29).
 """
 
 from __future__ import annotations
@@ -201,6 +202,12 @@ def _verdicts(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.Da
     return out.sort_values(["season", "team_id", "side", "rank"], ignore_index=True)
 
 
+def _rating_weights(con: duckdb.DuckDBPyConnection, methodology: Methodology) -> pd.DataFrame:
+    weights = con.execute("SELECT * FROM marts.team_rating_weights").fetchdf()
+    weights["label"] = weights["metric"].map({n: m.label for n, m in methodology.metrics.items()})
+    return weights.sort_values(["season", "weight"], ascending=[True, False], ignore_index=True)
+
+
 def export_app_data(
     con: duckdb.DuckDBPyConnection, methodology: Methodology, out_dir: Path
 ) -> dict[str, int]:
@@ -217,6 +224,7 @@ def export_app_data(
         "badges": _badges(con, methodology),
         "style_dna": _style_dna(con, methodology),
         "verdicts": _verdicts(con, methodology),
+        "rating_weights": _rating_weights(con, methodology),
     }
     for name, frame in tables.items():
         frame.to_parquet(out_dir / f"{name}.parquet", index=False)

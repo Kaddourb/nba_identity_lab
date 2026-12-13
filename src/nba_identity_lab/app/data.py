@@ -11,7 +11,9 @@ from typing import Any
 
 import pandas as pd
 
-TABLES = ("teams", "cards", "card_stats", "badges", "style_dna", "verdicts")
+from nba_identity_lab.methodology import Methodology
+
+TABLES = ("teams", "cards", "card_stats", "badges", "style_dna", "verdicts", "rating_weights")
 
 # Display only: card pictograms (48 x 48 line icons) and one-line explanations.
 CARD_ICONS = {
@@ -301,4 +303,123 @@ def compare_page(
         "first": first,
         "second": second,
         "edges": matchup_edges(first, second),
+    }
+
+
+# Short codes of the style axes (same as the Style DNA radar).
+AXIS_CODES = {
+    "pace_transition.style": "TMP",
+    "ball_movement.style": "BAL",
+    "physicality_rebounding.style": "PHY",
+    "offensive_identity.three_point_volume": "3PT",
+    "offensive_identity.rim_pressure": "RIM",
+    "offensive_identity.shot_creation": "ISO",
+    "defensive_identity.shot_profile_allowed": "PNT",
+    "defensive_identity.pressure": "PRS",
+}
+
+
+def methodology_page(
+    methodology: Methodology, tables: dict[str, pd.DataFrame], season: str
+) -> dict[str, Any]:
+    """Everything the Methodology page shows, read from the configuration (and, for the overall
+    rating weights and archetype shares, from the exported data): it always matches the engine."""
+    labels = {name: m.label for name, m in methodology.metrics.items()}
+    dimensions = []
+    for dim in methodology.dimensions.values():
+        if dim.is_context:
+            dimensions.append(
+                {
+                    "name": dim.label,
+                    "question": dim.question,
+                    "context": [labels[m] for m in dim.indicators or []],
+                    "style": [],
+                    "quality": [],
+                }
+            )
+        else:
+            style = [labels[m] for weights in dim.style_scores().values() for m in weights]
+            dimensions.append(
+                {
+                    "name": dim.label,
+                    "question": dim.question,
+                    "context": [],
+                    "style": style,
+                    "quality": [labels[m] for m in dim.performance or {}],
+                }
+            )
+
+    cards = []
+    if methodology.cards is not None:
+        for card in methodology.cards.items.values():
+            weights = card.weights() if card.rated else {}
+            cards.append(
+                {
+                    "name": card.label,
+                    "target": card.target,
+                    "fit": card.fit,
+                    "stats": [
+                        {
+                            "code": s.code,
+                            "label": s.label or labels[s.metric],
+                            "weight": round(100 * weights[i]) if card.rated else None,
+                        }
+                        for i, s in enumerate(card.stats)
+                    ],
+                }
+            )
+
+    weights = tables["rating_weights"]
+    own = weights[(weights["season"] == season) & (weights["weight"] >= 0.01)]
+    teams = tables["teams"]
+
+    def shares(column: str) -> dict[str, int]:
+        counts = teams[column].fillna("Balanced").value_counts(normalize=True)
+        return {name: round(100 * share) for name, share in counts.items()}
+
+    archetypes = {}
+    for family_name, family in methodology.archetypes.items():
+        share = shares(f"{family_name}_archetype")
+        archetypes[family_name] = {
+            "axes": [AXIS_CODES.get(a, a) for a in family.axes],
+            "band": list(family.neutral_band),
+            "balanced": share.get(family.fallback, 0),
+            "profiles": [
+                {
+                    "name": p.name,
+                    "description": p.description,
+                    "share": share.get(p.name, 0),
+                    "targets": {AXIS_CODES.get(a, a): v for a, v in p.targets.items()},
+                }
+                for p in family.profiles
+            ],
+        }
+
+    return {
+        "season": season,
+        "dimensions": dimensions,
+        "cards": cards,
+        "rating": {
+            "trained_on": own["trained_on"].iloc[0].split(",") if len(own) else [],
+            "weights": [
+                {"label": w.label, "weight": round(100 * w.weight)}
+                for w in own.sort_values("weight", ascending=False).itertuples()
+            ],
+        },
+        "archetypes": archetypes,
+        "badges": [
+            {
+                "family": b.label,
+                "kind": b.kind,
+                "high": b.high_threshold,
+                "low": b.low_threshold,
+                "items": [[i.high, i.low] for i in b.items],
+            }
+            for b in methodology.badges.values()
+        ],
+        "confidence": (
+            {"high": methodology.confidence.high, "medium": methodology.confidence.medium}
+            if methodology.confidence
+            else None
+        ),
     }

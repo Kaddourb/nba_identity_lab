@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from nba_identity_lab.app.data import league_page, matchup_edges, team_page
+from nba_identity_lab.app.data import league_page, matchup_edges, methodology_page, team_page
 from nba_identity_lab.export import badge_description, format_value
 from nba_identity_lab.methodology import load_methodology
 
@@ -222,3 +222,36 @@ def test_matchup_edges_count_each_stat_once_and_keep_clear_gaps() -> None:
         "other": "34%",
     }
     assert edges["first"] == []  # FT% +3 is below the 6-point minimum; roster is context
+
+
+def test_methodology_page_reads_the_configuration() -> None:
+    data = tables()
+    data["rating_weights"] = pd.DataFrame(
+        [
+            {
+                "season": "2026-27",
+                "metric": "two_point_pct",
+                "label": "Two-point %",
+                "weight": 0.13,
+                "trained_on": "2023-24,2024-25,2025-26",
+            },
+            {
+                "season": "2026-27",
+                "metric": "pace",
+                "label": "Pace",
+                "weight": 0.001,
+                "trained_on": "2023-24,2024-25,2025-26",
+            },
+        ]
+    )
+    page = methodology_page(METHODOLOGY, data, "2026-27")
+    assert len(page["dimensions"]) == 6
+    offense = next(c for c in page["cards"] if c["name"] == "Offense")
+    assert offense["fit"] == 0.95 and offense["stats"][0]["code"] == "2PT"
+    assert page["rating"]["weights"] == [{"label": "Two-point %", "weight": 13}]  # < 1% hidden
+    assert page["rating"]["trained_on"] == ["2023-24", "2024-25", "2025-26"]
+    offensive = page["archetypes"]["offensive"]
+    bully = next(p for p in offensive["profiles"] if p["name"] == "Bully Ball")
+    assert bully["targets"] == {"PHY": 80, "RIM": 80, "3PT": 20}
+    assert next(p for p in offensive["profiles"] if p["name"] == "Run & Move")["share"] == 0
+    assert offensive["profiles"][0]["share"] == 0 and "Motion Offense" not in offensive

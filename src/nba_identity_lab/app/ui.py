@@ -12,12 +12,18 @@ import pandas as pd
 import streamlit as st
 
 from nba_identity_lab.app.data import load_tables
+from nba_identity_lab.methodology import Methodology, load_methodology
 from nba_identity_lab.settings import Paths, find_project_root
 
 
 @st.cache_data
 def tables() -> dict[str, pd.DataFrame]:
     return load_tables(Paths(find_project_root(Path(__file__).parent)).app_data_dir)
+
+
+@st.cache_resource
+def methodology() -> Methodology:
+    return load_methodology(Paths(find_project_root(Path(__file__).parent)).methodology)
 
 
 @st.cache_data
