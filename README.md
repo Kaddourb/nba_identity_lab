@@ -5,7 +5,7 @@
 **Status:** ✅ Phase 4 (app). Four pages: Team, League, Compare and Methodology, for every season
 since 2015-16. A players part comes next.
 
-**Live app:** coming soon on Streamlit Community Cloud.
+**Live app:** [nba-identity-lab.streamlit.app](https://nba-identity-lab.streamlit.app/)
 
 ## What it is
 
